@@ -29,6 +29,7 @@ DEFAULT_THEME = {
 }
 
 
+# @uxid routes/theme::_load_theme
 def _load_theme():
     """Load theme from file, returning defaults if not found."""
     try:
@@ -42,12 +43,14 @@ def _load_theme():
     return dict(DEFAULT_THEME)
 
 
+# @uxid routes/theme::_save_theme
 def _save_theme(theme):
     """Save theme to file."""
     THEME_FILE.parent.mkdir(parents=True, exist_ok=True)
     THEME_FILE.write_text(json.dumps(theme, indent=2))
 
 
+# @uxid routes/theme::_valid_hex
 def _valid_hex(color):
     """Return True if color is a valid #rrggbb hex string."""
     if not isinstance(color, str):
@@ -57,11 +60,13 @@ def _valid_hex(color):
 
 
 @theme_bp.get('/api/theme')
+# @uxid routes/theme::get_theme
 def get_theme():
     return jsonify(_load_theme())
 
 
 @theme_bp.post('/api/theme')
+# @uxid routes/theme::set_theme
 def set_theme():
     data = request.get_json(silent=True) or {}
     primary = data.get('primary', '')
@@ -76,6 +81,7 @@ def set_theme():
 
 
 @theme_bp.post('/api/theme/reset')
+# @uxid routes/theme::reset_theme
 def reset_theme():
     _save_theme(dict(DEFAULT_THEME))
     return jsonify(DEFAULT_THEME)

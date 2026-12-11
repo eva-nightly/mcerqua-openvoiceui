@@ -45,12 +45,14 @@ DEFAULT_LEADING_SILENCE_MS = 1000
 SAFE_SLUG = re.compile(r'[^a-zA-Z0-9_-]+')
 
 
+# @uxid routes/audio_clips::_clips
 def _clips(rel) -> Anchored:
     """uploads/audio-clips/<rel>, walked no-follow from the uploads MOUNT point
     (AUDIO_CLIPS_DIR.parent): an `audio-clips -> /elsewhere` symlink is refused."""
     return Anchored(AUDIO_CLIPS_DIR.parent, f'{AUDIO_CLIPS_DIR.name}/{rel}')
 
 
+# @uxid routes/audio_clips::_load_manifest
 def _load_manifest():
     try:
         mf = _clips(AUDIO_CLIPS_MANIFEST.name)
@@ -62,16 +64,19 @@ def _load_manifest():
         return {'clips': []}
 
 
+# @uxid routes/audio_clips::_save_manifest
 def _save_manifest(m):
     _clips(AUDIO_CLIPS_MANIFEST.name).atomic_write_text(json.dumps(m, indent=2))  # random O_EXCL temp
 
 
+# @uxid routes/audio_clips::_make_id
 def _make_id(label: str) -> str:
     slug = SAFE_SLUG.sub('-', label.strip())[:40].strip('-').lower() or 'clip'
     ts = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
     return f"{ts}-{slug}-{uuid.uuid4().hex[:6]}"
 
 
+# @uxid routes/audio_clips::_encode_mp3_with_silence
 def _encode_mp3_with_silence(input_path, mp3_path, leading_silence_ms):
     if leading_silence_ms <= 0:
         cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-i', str(input_path),
@@ -84,6 +89,7 @@ def _encode_mp3_with_silence(input_path, mp3_path, leading_silence_ms):
     subprocess.run(cmd, check=True, capture_output=True, timeout=120, env=minimal_env())
 
 
+# @uxid routes/audio_clips::_mp3_duration_ms
 def _mp3_duration_ms(path):
     try:
         result = subprocess.run(
@@ -97,6 +103,7 @@ def _mp3_duration_ms(path):
 
 
 @audio_clips_bp.route('/api/audio-clips/generate', methods=['POST'])
+# @uxid routes/audio_clips::generate_clip
 def generate_clip():
     data = request.get_json(silent=True) or {}
     text = (data.get('text') or '').strip()
@@ -182,6 +189,7 @@ def generate_clip():
 
 
 @audio_clips_bp.route('/api/audio-clips/list', methods=['GET'])
+# @uxid routes/audio_clips::list_clips
 def list_clips():
     include_deleted = request.args.get('include_deleted', '0') == '1'
     manifest = _load_manifest()
@@ -192,6 +200,7 @@ def list_clips():
 
 
 @audio_clips_bp.route('/api/audio-clips/<clip_id>', methods=['DELETE'])
+# @uxid routes/audio_clips::soft_delete_clip
 def soft_delete_clip(clip_id):
     manifest = _load_manifest()
     target = None
@@ -207,6 +216,7 @@ def soft_delete_clip(clip_id):
 
 
 @audio_clips_bp.route('/api/audio-clips/email', methods=['POST'])
+# @uxid routes/audio_clips::email_clip
 def email_clip():
     data = request.get_json(silent=True) or {}
     clip_id = (data.get('clip_id') or '').strip()

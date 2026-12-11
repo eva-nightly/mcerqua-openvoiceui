@@ -17,6 +17,7 @@ import { AgentEvents, AgentActions } from '../core/EventBridge.js';
 
 export const TemplateAdapter = {
     /** Human-readable name shown in UI */
+    // @uxid src/adapters/_template::TemplateAdapter.name
     name: 'My Agent System',
 
     /**

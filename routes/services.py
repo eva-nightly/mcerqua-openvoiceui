@@ -102,6 +102,7 @@ _STT_STATIC = {
 }
 
 
+# @uxid routes/services::_current_username
 def _current_username() -> str:
     domain = os.getenv('DOMAIN', '')
     if domain and '.jam-bot.com' in domain:
@@ -109,6 +110,7 @@ def _current_username() -> str:
     return os.getenv('VAULT_USERNAME', 'default')
 
 
+# @uxid routes/services::_env_present
 def _env_present(name: str) -> bool:
     return bool(name and os.environ.get(name, '').strip())
 
@@ -117,6 +119,7 @@ def _env_present(name: str) -> bool:
 # Per-service descriptor builders
 # ---------------------------------------------------------------------------
 
+# @uxid routes/services::_gateway_descriptors
 def _gateway_descriptors() -> list:
     """Agent-framework gateways via the WO-2.1 rich contract."""
     from services.gateway_manager import gateway_manager
@@ -146,6 +149,7 @@ def _gateway_descriptors() -> list:
     return out
 
 
+# @uxid routes/services::_tts_descriptors
 def _tts_descriptors() -> list:
     """TTS providers from the tts_providers registry (network-free path)."""
     from tts_providers import list_providers
@@ -190,6 +194,7 @@ def _tts_descriptors() -> list:
     return out
 
 
+# @uxid routes/services::_stt_registry_ids
 def _stt_registry_ids() -> set:
     """STT provider ids known to providers.registry (wired at startup, WO-1.3)."""
     try:
@@ -200,6 +205,7 @@ def _stt_registry_ids() -> set:
         return set()
 
 
+# @uxid routes/services::_stt_descriptors
 def _stt_descriptors() -> list:
     """STT catalog: live /api/stt/* handlers + providers.registry (WO-1.3)."""
     registry_ids = _stt_registry_ids()
@@ -233,6 +239,7 @@ def _stt_descriptors() -> list:
     return out
 
 
+# @uxid routes/services::_llm_descriptors
 def _llm_descriptors() -> list:
     """LLM providers from the loadable catalog (config/ai-providers.json)."""
     from services.ai_providers import load_ai_providers
@@ -270,6 +277,7 @@ def _llm_descriptors() -> list:
     return out
 
 
+# @uxid routes/services::_credential_status
 def _credential_status() -> dict:
     """Vault credential status keyed by cred_id — has_value + name only.
 
@@ -294,6 +302,7 @@ def _credential_status() -> dict:
     return status
 
 
+# @uxid routes/services::build_catalog
 def build_catalog() -> dict:
     """Assemble the full Service Catalog (all four service types)."""
     services = []
@@ -318,6 +327,7 @@ def build_catalog() -> dict:
 # ---------------------------------------------------------------------------
 
 @services_bp.route('/api/services/catalog', methods=['GET'])
+# @uxid routes/services::services_catalog
 def services_catalog():
     """Full Service Catalog — descriptors for every gateway/llm/tts/stt."""
     try:
@@ -328,6 +338,7 @@ def services_catalog():
 
 
 @services_bp.route('/api/services/health', methods=['GET'])
+# @uxid routes/services::services_health
 def services_health():
     """Per-service health with latency where cheap. No vendor API calls."""
     try:

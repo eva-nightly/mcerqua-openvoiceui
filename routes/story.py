@@ -49,6 +49,7 @@ STORY_VOICES = {
 }
 
 # ── LLM: generate scene JSON ──────────────────────────────────────────────────
+# @uxid routes/story::SCENE_SYSTEM
 SCENE_SYSTEM = """You are a story scene generator. Given a choice the player made, generate the next scene as JSON.
 
 Return ONLY valid JSON matching this exact schema:
@@ -92,6 +93,7 @@ Rules:
 - Characters: narrator always exists. Other characters use keys like elara, guard, merchant — consistent with story context"""
 
 
+# @uxid routes/story::generate_scene_json
 def generate_scene_json(choice_text: str, scene_history: list, genre: str, tone: str) -> dict:
     history_text = '\n'.join(
         f"Scene {i+1}: {s.get('title','')} — {s.get('summary','')}"
@@ -128,6 +130,7 @@ Generate the next scene JSON."""
 
 # ── Asset generators ──────────────────────────────────────────────────────────
 
+# @uxid routes/story::gen_image
 def gen_image(prompt: str, out_path: Path) -> bool:
     try:
         r = httpx.post(

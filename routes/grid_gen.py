@@ -41,6 +41,7 @@ _IMAGE_EXTS = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tiff', '.tif'
 _MAX_REFS = 6
 
 
+# @uxid routes/grid_gen::_sanitize_refs
 def _sanitize_refs(raw) -> list:
     """Keep only real image files that actually live in this tenant's uploads/ dir.
 
@@ -62,6 +63,7 @@ def _sanitize_refs(raw) -> list:
     return out
 
 
+# @uxid routes/grid_gen::_orders_dir
 def _orders_dir() -> Path:
     orders = Anchored(UPLOADS_DIR, ORDERS_DIR)   # uploads/grid-orders, walked no-follow
     orders.mkdir(parents=True, exist_ok=True)
@@ -76,6 +78,7 @@ def _orders_dir() -> Path:
 
 
 @grid_gen_bp.route('/api/grid-gen/orders', methods=['POST'])
+# @uxid routes/grid_gen::create_order
 def create_order():
     d = request.get_json(silent=True) or {}
     rid = (d.get('request_id') or '').strip()
@@ -102,6 +105,7 @@ def create_order():
 
 
 @grid_gen_bp.route('/api/grid-gen/uploads', methods=['GET'])
+# @uxid routes/grid_gen::list_uploads
 def list_uploads():
     """Image files in this tenant's uploads/ dir, for the reference-image picker.
 
@@ -119,6 +123,7 @@ def list_uploads():
 
 
 @grid_gen_bp.route('/api/grid-gen/orders', methods=['GET'])
+# @uxid routes/grid_gen::list_orders
 def list_orders():
     out = []
     d = _orders_dir()

@@ -37,11 +37,13 @@ BROWSE_SERVICE_KEY = os.getenv("BROWSE_SERVICE_KEY", "").strip()
 _TIMEOUT = float(os.getenv("BROWSE_PROXY_TIMEOUT_S", "45"))
 
 
+# @uxid routes/browse::_tenant
 def _tenant() -> str:
     """This OVU instance's tenant — the co-browsing session is keyed on it."""
     return (os.getenv("JAMBOT_TENANT") or os.getenv("TENANT_NAME") or "default").strip()
 
 
+# @uxid routes/browse::_svc_headers
 def _svc_headers() -> dict:
     h = {"Content-Type": "application/json"}
     if BROWSE_SERVICE_KEY:
@@ -61,6 +63,7 @@ def _svc_headers() -> dict:
 _MARKER = UPLOADS_DIR / ".browse-active"
 
 
+# @uxid routes/browse::_set_active
 def _set_active(active: bool):
     try:
         if active:
@@ -72,6 +75,7 @@ def _set_active(active: bool):
         logger.debug("browse marker update failed: %s", e)
 
 
+# @uxid routes/browse::get_browse_state
 def get_browse_state() -> dict | None:
     """Return the live page digest if a browse session is active, else None.
 
@@ -112,6 +116,7 @@ def get_browse_state() -> dict | None:
 
 # ── HTTP proxy endpoints ─────────────────────────────────────────────────────
 @browse_bp.route("/api/browse/start", methods=["POST"])
+# @uxid routes/browse::browse_start
 def browse_start():
     body = request.get_json(silent=True) or {}
     payload = {
@@ -135,6 +140,7 @@ def browse_start():
 
 
 @browse_bp.route("/api/browse/action", methods=["POST"])
+# @uxid routes/browse::browse_action
 def browse_action():
     body = request.get_json(silent=True) or {}
     payload = dict(body)
@@ -149,6 +155,7 @@ def browse_action():
 
 
 @browse_bp.route("/api/browse/screenshot", methods=["GET"])
+# @uxid routes/browse::browse_screenshot
 def browse_screenshot():
     try:
         r = requests.get(
@@ -164,6 +171,7 @@ def browse_screenshot():
 
 
 @browse_bp.route("/api/browse/dom", methods=["GET"])
+# @uxid routes/browse::browse_dom
 def browse_dom():
     try:
         r = requests.get(f"{BROWSE_SERVICE_URL}/session/dom",
@@ -174,6 +182,7 @@ def browse_dom():
 
 
 @browse_bp.route("/api/browse/status", methods=["GET"])
+# @uxid routes/browse::browse_status
 def browse_status():
     try:
         r = requests.get(f"{BROWSE_SERVICE_URL}/session/status",
@@ -184,6 +193,7 @@ def browse_status():
 
 
 @browse_bp.route("/api/browse/ip", methods=["GET"])
+# @uxid routes/browse::browse_ip
 def browse_ip():
     """Egress IP of the live session — proof of residential masking (#154 P4)."""
     try:
@@ -195,6 +205,7 @@ def browse_ip():
 
 
 @browse_bp.route("/api/browse/tabs", methods=["GET"])
+# @uxid routes/browse::browse_tabs
 def browse_tabs():
     """List the session's tabs for the viewer tab strip (#154 P5)."""
     try:
@@ -206,6 +217,7 @@ def browse_tabs():
 
 
 @browse_bp.route("/api/browse/download", methods=["POST"])
+# @uxid routes/browse::browse_download
 def browse_download():
     """Pull a captured download from the browse service into THIS tenant's
     uploads (#154 P5). OVU is the per-tenant trust boundary — the browse
@@ -246,6 +258,7 @@ def browse_download():
 
 
 @browse_bp.route("/api/browse/stop", methods=["POST"])
+# @uxid routes/browse::browse_stop
 def browse_stop():
     _set_active(False)
     try:
@@ -258,6 +271,7 @@ def browse_stop():
 
 # ── Viewer page ──────────────────────────────────────────────────────────────
 @browse_bp.route("/browse-viewer")
+# @uxid routes/browse::browse_viewer
 def browse_viewer():
     """Serve the live co-browsing viewer (loaded inside the canvas iframe)."""
     path = DEFAULT_PAGES_DIR / "browse-viewer.html"

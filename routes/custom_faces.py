@@ -50,6 +50,7 @@ _META_RE = {
 }
 
 
+# @uxid routes/custom_faces::_extract_face_meta
 def _extract_face_meta(html_path):
     """Extract face metadata from <meta> tags in the first 2KB of an HTML file."""
     meta = {}
@@ -65,6 +66,7 @@ def _extract_face_meta(html_path):
     return meta
 
 
+# @uxid routes/custom_faces::_sanitize_filename
 def _sanitize_filename(name):
     """Sanitize a face filename: strip traversal, ensure .html extension."""
     name = os.path.basename(name)
@@ -74,6 +76,7 @@ def _sanitize_filename(name):
     return name
 
 
+# @uxid routes/custom_faces::_slug_from_title
 def _slug_from_title(title):
     """Generate a slug filename from a title string."""
     slug = re.sub(r'[^\w\s-]', '', title.lower().strip())
@@ -82,6 +85,7 @@ def _slug_from_title(title):
     return (slug or 'custom-face') + '.html'
 
 
+# @uxid routes/custom_faces::load_face_manifest
 def load_face_manifest():
     """Load the face manifest, using mtime-based caching."""
     global _manifest_cache, _manifest_mtime
@@ -110,6 +114,7 @@ def load_face_manifest():
         return empty
 
 
+# @uxid routes/custom_faces::save_face_manifest
 def save_face_manifest(manifest):
     """Atomically save the face manifest."""
     global _manifest_cache, _manifest_mtime
@@ -129,6 +134,7 @@ def save_face_manifest(manifest):
             _manifest_mtime = 0
 
 
+# @uxid routes/custom_faces::sync_face_manifest
 def sync_face_manifest(force=False):
     """Scan runtime/faces/ for HTML files and update manifest."""
     global _last_sync
@@ -192,6 +198,7 @@ def sync_face_manifest(force=False):
     return manifest
 
 
+# @uxid routes/custom_faces::add_face_to_manifest
 def add_face_to_manifest(face_id, filename, name, description="", author=""):
     """Add or update a single face entry in the manifest."""
     manifest = load_face_manifest()
@@ -222,6 +229,7 @@ def add_face_to_manifest(face_id, filename, name, description="", author=""):
 # ── API Endpoints ─────────────────────────────────────────────────────────────
 
 @custom_faces_bp.route("/api/custom-faces", methods=["GET"])
+# @uxid routes/custom_faces::list_custom_faces
 def list_custom_faces():
     """Return the face manifest, auto-syncing with filesystem."""
     force = request.args.get("sync") == "1"
@@ -230,6 +238,7 @@ def list_custom_faces():
 
 
 @custom_faces_bp.route("/api/custom-faces", methods=["POST"])
+# @uxid routes/custom_faces::create_custom_face
 def create_custom_face():
     """Create or update a custom face HTML file.
 
@@ -282,6 +291,7 @@ def create_custom_face():
 
 
 @custom_faces_bp.route("/api/custom-faces/<face_id>", methods=["GET"])
+# @uxid routes/custom_faces::get_custom_face
 def get_custom_face(face_id):
     """Get metadata + source code for a single custom face.
 
@@ -307,6 +317,7 @@ def get_custom_face(face_id):
 
 
 @custom_faces_bp.route("/api/custom-faces/<face_id>", methods=["DELETE"])
+# @uxid routes/custom_faces::delete_custom_face
 def delete_custom_face(face_id):
     """Archive a custom face by renaming to .bak."""
     manifest = load_face_manifest()
@@ -329,6 +340,7 @@ def delete_custom_face(face_id):
 
 
 @custom_faces_bp.route("/api/custom-faces/template", methods=["GET"])
+# @uxid routes/custom_faces::get_face_template
 def get_face_template():
     """Return the starter face template HTML."""
     template_path = APP_ROOT / "default-faces" / "template.html"
@@ -351,17 +363,20 @@ FACE_MIN_FPS = int(os.environ.get("FACE_MIN_FPS", "50"))
 PERF_DIR_NAME = ".perf"
 
 
+# @uxid routes/custom_faces::_perf_dir
 def _perf_dir():
     d = FACES_DIR / PERF_DIR_NAME
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
+# @uxid routes/custom_faces::_write_face_file
 def _write_face_file(dest, data: bytes) -> None:
     """Write a promoted face into FACES_DIR (the server's own dir; not agent-writable)."""
     dest.write_bytes(data)
 
 
+# @uxid routes/custom_faces::_page_sha
 def _page_sha(path):
     try:   # canvas pages are agent-writable: no-follow read
         return hashlib.sha256(Anchored(CANVAS_PAGES_DIR, path).read_bytes(max_bytes=32 * 1024 * 1024)).hexdigest()
@@ -370,6 +385,7 @@ def _page_sha(path):
 
 
 @custom_faces_bp.route("/api/custom-faces/perf-report", methods=["POST"])
+# @uxid routes/custom_faces::perf_report
 def perf_report():
     """Store a full-load fps attestation for a canvas page or face.
 
@@ -408,6 +424,7 @@ def perf_report():
                                f"FAIL — fps_low {report['fps_low']} < {FACE_MIN_FPS}; optimize and re-test"})
 
 
+# @uxid routes/custom_faces::_check_perf_attestation
 def _check_perf_attestation(page_id, src_path):
     """Return (ok, http_status, payload) for the promote gate."""
     rp = _perf_dir() / (page_id + ".json")
@@ -440,6 +457,7 @@ def _check_perf_attestation(page_id, src_path):
 
 
 @custom_faces_bp.route("/api/custom-faces/promote", methods=["POST"])
+# @uxid routes/custom_faces::promote_canvas_to_face
 def promote_canvas_to_face():
     """Promote a canvas page to a custom face by copying it.
 
@@ -494,6 +512,7 @@ def promote_canvas_to_face():
 # ── Serve face HTML files ─────────────────────────────────────────────────────
 
 @custom_faces_bp.route("/faces/custom/<path:filename>")
+# @uxid routes/custom_faces::serve_custom_face
 def serve_custom_face(filename):
     """Serve a custom face HTML file from runtime/faces/."""
     # Path traversal protection

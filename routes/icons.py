@@ -354,8 +354,10 @@ def generate_icon_image(prompt, name=None, style=None, allow_reuse=True):
     base_style = style or DEFAULT_ICON_STYLE
     # Strip any "transparent" from custom styles — it causes checkerboard
     base_style = base_style.replace('transparent background', 'solid background')
+    # @uxid routes/icons::generate_icon_image.style_instruction
     style_instruction = f'{base_style}, solid bright green (#00FF00) background'
 
+    # @uxid routes/icons::generate_icon_image.full_prompt
     full_prompt = (
         f'Generate a single app icon: {user_prompt}. '
         f'Style: {style_instruction}. '

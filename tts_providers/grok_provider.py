@@ -52,6 +52,7 @@ DOCUMENTED_VOICES: List[str] = [
     "leo",
 ]
 
+# @uxid tts_providers/grok_provider::AGENT_VOICE_PREFERENCE_NOTES
 AGENT_VOICE_PREFERENCE_NOTES = (
     "Agents: default voice_id=eve (xAI default). Prefer documented IDs only; "
     "pass custom voice_ids via config/env if operators clone voices registry-side. "

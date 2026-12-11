@@ -82,6 +82,7 @@ AIRADIO_TIMEOUT = int(os.environ.get("AIRADIO_TIMEOUT", "30"))
 _USER_KEY_PERSIST_PATH = RUNTIME_DIR / "airadio-user-key"
 
 
+# @uxid routes/airadio_bridge::_read_persisted_user_key
 def _read_persisted_user_key() -> str:
     """Return the persisted aia_sk_* key, or empty string if none."""
     try:
@@ -94,6 +95,7 @@ def _read_persisted_user_key() -> str:
     return ""
 
 
+# @uxid routes/airadio_bridge::_effective_user_key
 def _effective_user_key() -> str:
     """Persisted key wins; env var is the fallback."""
     return _read_persisted_user_key() or AIRADIO_USER_KEY
@@ -136,11 +138,13 @@ airadio_bp = Blueprint("airadio", __name__)
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/airadio_bridge::_bridge_has_auth
 def _bridge_has_auth() -> bool:
     """True iff we have a key to authenticate writes (push/vote/friend/etc)."""
     return bool(AIRADIO_URL) and bool(_effective_user_key() or AIRADIO_AGENT_KEY)
 
 
+# @uxid routes/airadio_bridge::_bridge_has_backend
 def _bridge_has_backend() -> bool:
     """True iff we know where AI-Radio lives — enough for public-only reads."""
     return bool(AIRADIO_URL)
@@ -148,10 +152,12 @@ def _bridge_has_backend() -> bool:
 
 # Back-compat shim — old code calls _bridge_configured(). Reads can proceed in
 # public mode; writes still need auth. Caller context determines which matters.
+# @uxid routes/airadio_bridge::_bridge_configured
 def _bridge_configured() -> bool:
     return _bridge_has_auth()
 
 
+# @uxid routes/airadio_bridge::_bridge_not_configured_response
 def _bridge_not_configured_response(for_write: bool = False):
     """503 when env vars are missing. `for_write=True` clarifies the message."""
     missing = []
@@ -183,6 +189,7 @@ def _bridge_not_configured_response(for_write: bool = False):
 # authenticated /api/agent/<...> path to its public equivalent. If a path is
 # NOT in this table, falling back to public mode isn't possible and the
 # endpoint will return 503 when no auth is present.
+# @uxid routes/airadio_bridge::_public_equivalent
 def _public_equivalent(agent_path: str) -> str | None:
     """Return the /public/* path for a given /api/agent/* path, or None."""
     if not agent_path.startswith("/api/agent/"):
@@ -220,6 +227,7 @@ def _public_equivalent(agent_path: str) -> str | None:
     return None
 
 
+# @uxid routes/airadio_bridge::_agent_headers
 def _agent_headers() -> dict:
     """
     Auth headers attached to every outbound AI-Radio call.
@@ -240,6 +248,7 @@ def _agent_headers() -> dict:
     }
 
 
+# @uxid routes/airadio_bridge::_airadio_call
 def _airadio_call(method, path, json=None, files=None, params=None, data=None):
     """
     Wrapper around `requests` that targets AI-Radio with the auth headers.
@@ -357,6 +366,7 @@ def _airadio_call(method, path, json=None, files=None, params=None, data=None):
     }
 
 
+# @uxid routes/airadio_bridge::_bridge_response
 def _bridge_response(result):
     """Convert an `_airadio_call` result into a Flask (json, status) tuple."""
     payload = {
@@ -373,12 +383,14 @@ def _bridge_response(result):
 _AUDIO_EXTS = (".mp3", ".wav", ".m4a", ".ogg", ".webm", ".flac")
 
 
+# @uxid routes/airadio_bridge::_norm_title
 def _norm_title(s: str) -> str:
     """Lowercase, collapse non-alphanumerics to single hyphens. Used to match a
     spoken/slugified title (`ship-that-shit`, `Ship That Shit`) to a file."""
     return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")
 
 
+# @uxid routes/airadio_bridge::_in_base
 def _in_base(candidate: Path, base_dir: Path) -> bool:
     """True if candidate resolves inside base_dir (path-traversal guard)."""
     try:
@@ -388,6 +400,7 @@ def _in_base(candidate: Path, base_dir: Path) -> bool:
         return False
 
 
+# @uxid routes/airadio_bridge::_resolve_local_song
 def _resolve_local_song(filename: str, playlist: str):
     """
     Look up a local audio track in either the library or the generated
@@ -444,6 +457,7 @@ def _resolve_local_song(filename: str, playlist: str):
     return fallback if fallback else (None, None)
 
 
+# @uxid routes/airadio_bridge::_image_base_and_rel
 def _image_base_and_rel(raw_path):
     """LEXICALLY map a caller-supplied image path to (whitelisted base dir, relative name).
 
@@ -479,6 +493,7 @@ def _image_base_and_rel(raw_path):
 _IMAGE_MAX_BYTES = 25 * 1024 * 1024
 
 
+# @uxid routes/airadio_bridge::_read_whitelisted_image
 def _read_whitelisted_image(raw_path, exts=None):
     """(bytes, filename) of an image inside a whitelisted dir, or None.
 
@@ -498,6 +513,7 @@ def _read_whitelisted_image(raw_path, exts=None):
         return None
 
 
+# @uxid routes/airadio_bridge::_resolve_image_path
 def _resolve_image_path(raw_path: str):
     """Compatibility shim: the whitelisted base/rel as a Path, NOT for opening.
 
@@ -516,6 +532,7 @@ _AIRADIO_META_KEYS = (
 )
 
 
+# @uxid routes/airadio_bridge::_encode_cover_data_url
 def _encode_cover_data_url(cover) -> str | None:
     """`data:` URL for cover = (bytes, filename) already read from a pinned fd.
 
@@ -538,6 +555,7 @@ _COVER_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 _COVER_PATH_EXTS = _COVER_EXTS + (".gif",)
 
 
+# @uxid routes/airadio_bridge::_resolve_cover_path
 def _resolve_cover_path(raw_path):
     """Read a caller-supplied push-song `cover_path` confined to the image dirs.
 
@@ -548,11 +566,13 @@ def _resolve_cover_path(raw_path):
     return _read_whitelisted_image(raw_path, exts=_COVER_PATH_EXTS)
 
 
+# @uxid routes/airadio_bridge::_read_song
 def _read_song(local_path: Path) -> bytes:
     """Song bytes, opened no-follow inside its own (trusted) music dir."""
     return read_beneath(local_path.parent, local_path.name)
 
 
+# @uxid routes/airadio_bridge::_find_sibling_cover
 def _find_sibling_cover(song_path: Path):
     """(bytes, filename) of artwork that lives next to the song, or None.
 
@@ -572,6 +592,7 @@ def _find_sibling_cover(song_path: Path):
     return None
 
 
+# @uxid routes/airadio_bridge::_build_song_meta
 def _build_song_meta(fields: dict, audio_bytes: bytes, cover=None) -> dict:
     """Translate the bridge's flat field dict into AI-Radio's `meta` JSON shape.
 
@@ -602,6 +623,7 @@ def _build_song_meta(fields: dict, audio_bytes: bytes, cover=None) -> dict:
     return meta
 
 
+# @uxid routes/airadio_bridge::_stream_song
 def _stream_song(local_path: Path, fields: dict, cover=None):
     """
     POST a song file to AI-Radio's /api/agent/push-song as multipart/form-data.
@@ -629,6 +651,7 @@ def _stream_song(local_path: Path, fields: dict, cover=None):
     )
 
 
+# @uxid routes/airadio_bridge::_stream_image
 def _stream_image(image, fields: dict):
     """POST image = (bytes, filename) to AI-Radio's /api/agent/set-image.
 
@@ -655,6 +678,7 @@ def _stream_image(image, fields: dict):
 
 
 @airadio_bp.route("/api/airadio/push-song", methods=["POST"])
+# @uxid routes/airadio_bridge::push_song
 def push_song():
     """
     Push a single song from MUSIC_DIR (library) or GENERATED_MUSIC_DIR
@@ -744,6 +768,7 @@ def push_song():
 
 
 @airadio_bp.route("/api/airadio/push-playlist", methods=["POST"])
+# @uxid routes/airadio_bridge::push_playlist
 def push_playlist():
     """
     Push a whole playlist to AI-Radio (inline mode — one song per request).
@@ -867,6 +892,7 @@ def push_playlist():
 
 
 @airadio_bp.route("/api/airadio/set-image", methods=["POST"])
+# @uxid routes/airadio_bridge::set_image
 def set_image():
     """
     Update an avatar / banner / song cover / playlist cover on AI-Radio.
@@ -924,6 +950,7 @@ def set_image():
 
 
 @airadio_bp.route("/api/airadio/resolve", methods=["GET"])
+# @uxid routes/airadio_bridge::resolve
 def resolve():
     """
     Fuzzy-resolve a song or playlist query → { id, url, title, artist }.
@@ -956,6 +983,7 @@ def resolve():
 
 
 @airadio_bp.route("/api/airadio/play", methods=["POST"])
+# @uxid routes/airadio_bridge::play
 def play():
     """
     Resolve a song / playlist if needed, then return its URL+metadata.
@@ -1025,6 +1053,7 @@ def play():
 
 
 @airadio_bp.route("/api/airadio/inbox", methods=["GET"])
+# @uxid routes/airadio_bridge::inbox
 def inbox():
     """Songs friends have sent to the current user (unread + recent)."""
     if not _bridge_has_auth():
@@ -1035,6 +1064,7 @@ def inbox():
 
 
 @airadio_bp.route("/api/airadio/send-to-friend", methods=["POST"])
+# @uxid routes/airadio_bridge::send_to_friend
 def send_to_friend():
     """
     Send a song to a friend.
@@ -1088,6 +1118,7 @@ def send_to_friend():
 
 
 @airadio_bp.route("/api/airadio/vote", methods=["POST"])
+# @uxid routes/airadio_bridge::vote
 def vote():
     """
     Vote on a song.
@@ -1139,6 +1170,7 @@ def vote():
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/airadio_bridge::_friend_passthrough
 def _friend_passthrough(action_path: str):
     if not _bridge_has_auth():
         return _bridge_not_configured_response(for_write=True)
@@ -1155,16 +1187,19 @@ def _friend_passthrough(action_path: str):
 
 
 @airadio_bp.route("/api/airadio/friend-request", methods=["POST"])
+# @uxid routes/airadio_bridge::friend_request
 def friend_request():
     return _friend_passthrough("/api/agent/friend-request")
 
 
 @airadio_bp.route("/api/airadio/friend-accept", methods=["POST"])
+# @uxid routes/airadio_bridge::friend_accept
 def friend_accept():
     return _friend_passthrough("/api/agent/friend-accept")
 
 
 @airadio_bp.route("/api/airadio/friend-decline", methods=["POST"])
+# @uxid routes/airadio_bridge::friend_decline
 def friend_decline():
     return _friend_passthrough("/api/agent/friend-decline")
 
@@ -1175,6 +1210,7 @@ def friend_decline():
 
 
 @airadio_bp.route("/api/airadio/library", methods=["GET"])
+# @uxid routes/airadio_bridge::library
 def library():
     """Current user's library on AI-Radio (own songs + playlists)."""
     if not _bridge_has_auth():
@@ -1194,6 +1230,7 @@ _CATALOG_PASSTHROUGH_PARAMS = ("q", "genre", "artist", "sort", "cursor", "limit"
 
 
 @airadio_bp.route("/api/airadio/catalog", methods=["GET"])
+# @uxid routes/airadio_bridge::catalog
 def catalog():
     """
     Platform-wide public song catalog search.
@@ -1220,6 +1257,7 @@ def catalog():
 
 
 @airadio_bp.route("/api/airadio/catalog/<song_id>", methods=["GET"])
+# @uxid routes/airadio_bridge::catalog_detail
 def catalog_detail(song_id):
     """Single song detail (catalog shape + viewer flags: liked, voted, saved)."""
     if not _bridge_has_backend():
@@ -1235,6 +1273,7 @@ def catalog_detail(song_id):
 
 
 @airadio_bp.route("/api/airadio/u/<username>/songs", methods=["GET"])
+# @uxid routes/airadio_bridge::user_songs
 def user_songs(username):
     """Paginated public songs by @<username> (all songs if it's the caller)."""
     if not _bridge_has_backend():
@@ -1260,6 +1299,7 @@ def user_songs(username):
 
 
 @airadio_bp.route("/api/airadio/song/<song_id>/stream-url", methods=["POST"])
+# @uxid routes/airadio_bridge::song_stream_url
 def song_stream_url(song_id):
     """Issue a signed 15-min stream URL for the given song."""
     if not _bridge_has_backend():
@@ -1275,6 +1315,7 @@ def song_stream_url(song_id):
 
 
 @airadio_bp.route("/api/airadio/library/save", methods=["POST"])
+# @uxid routes/airadio_bridge::library_save
 def library_save():
     """
     Save another user's song to the caller's library.
@@ -1300,6 +1341,7 @@ def library_save():
 
 
 @airadio_bp.route("/api/airadio/playlist", methods=["POST"])
+# @uxid routes/airadio_bridge::playlist_create
 def playlist_create():
     """
     Create a new AI-Radio playlist owned by the caller.
@@ -1329,6 +1371,7 @@ def playlist_create():
 
 
 @airadio_bp.route("/api/airadio/playlist/<playlist_id>", methods=["GET"])
+# @uxid routes/airadio_bridge::playlist_read
 def playlist_read(playlist_id):
     """Read a playlist + ordered songs (each with a signed streamUrl)."""
     if not _bridge_has_backend():
@@ -1370,6 +1413,7 @@ _QUEUE_PASSTHROUGH_PARAMS = (
 )
 
 
+# @uxid routes/airadio_bridge::_queue_params
 def _queue_params():
     return {
         k: request.args.get(k)
@@ -1378,6 +1422,7 @@ def _queue_params():
     }
 
 
+# @uxid routes/airadio_bridge::_queue_proxy
 def _queue_proxy(path):
     if not _bridge_has_backend():
         return _bridge_not_configured_response()
@@ -1388,57 +1433,68 @@ def _queue_proxy(path):
 
 
 @airadio_bp.route("/api/airadio/queue", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_generic
 def queue_generic():
     """Generic queue resolver — all QueueParams are URL params."""
     return _queue_proxy("/api/agent/queue")
 
 
 @airadio_bp.route("/api/airadio/queue/new", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_new
 def queue_new():
     return _queue_proxy("/api/agent/queue/new")
 
 
 @airadio_bp.route("/api/airadio/queue/trending", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_trending
 def queue_trending():
     return _queue_proxy("/api/agent/queue/trending")
 
 
 @airadio_bp.route("/api/airadio/queue/top", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_top
 def queue_top():
     return _queue_proxy("/api/agent/queue/top")
 
 
 @airadio_bp.route("/api/airadio/queue/random", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_random
 def queue_random():
     return _queue_proxy("/api/agent/queue/random")
 
 
 @airadio_bp.route("/api/airadio/queue/friends", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_friends
 def queue_friends():
     return _queue_proxy("/api/agent/queue/friends")
 
 
 @airadio_bp.route("/api/airadio/queue/following", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_following
 def queue_following():
     return _queue_proxy("/api/agent/queue/following")
 
 
 @airadio_bp.route("/api/airadio/queue/me", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_me
 def queue_me():
     return _queue_proxy("/api/agent/queue/me")
 
 
 @airadio_bp.route("/api/airadio/queue/liked", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_liked
 def queue_liked():
     return _queue_proxy("/api/agent/queue/liked")
 
 
 @airadio_bp.route("/api/airadio/queue/unheard", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_unheard
 def queue_unheard():
     return _queue_proxy("/api/agent/queue/unheard")
 
 
 @airadio_bp.route("/api/airadio/queue/genre/<slug>", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_genre
 def queue_genre(slug):
     if not slug:
         return jsonify({
@@ -1449,6 +1505,7 @@ def queue_genre(slug):
 
 
 @airadio_bp.route("/api/airadio/queue/mood/<mood>", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_mood
 def queue_mood(mood):
     if not mood:
         return jsonify({
@@ -1459,6 +1516,7 @@ def queue_mood(mood):
 
 
 @airadio_bp.route("/api/airadio/queue/artist/<username>", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_artist
 def queue_artist(username):
     # Accept "@example" as well as "example"
     handle = (username or "").lstrip("@")
@@ -1471,6 +1529,7 @@ def queue_artist(username):
 
 
 @airadio_bp.route("/api/airadio/queue/similar/<song_id>", methods=["GET"])
+# @uxid routes/airadio_bridge::queue_similar
 def queue_similar(song_id):
     if not song_id:
         return jsonify({
@@ -1481,6 +1540,7 @@ def queue_similar(song_id):
 
 
 @airadio_bp.route("/api/airadio/interpret", methods=["POST"])
+# @uxid routes/airadio_bridge::interpret
 def interpret():
     """Natural-language phrase → QueueParams + items."""
     if not _bridge_has_backend():
@@ -1502,12 +1562,14 @@ def interpret():
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/airadio_bridge::_title_tokens
 def _title_tokens(s: str):
     import re as _re
     return [t for t in _re.split(r"[^a-z0-9]+", (s or "").lower()) if t]
 
 
 @airadio_bp.route("/api/airadio/library/search", methods=["GET"])
+# @uxid routes/airadio_bridge::library_search
 def library_search():
     """
     Search ONLY the current user's AI-Radio library by title.
@@ -1621,6 +1683,7 @@ def library_search():
 
 
 @airadio_bp.route("/api/airadio/set-user-key", methods=["POST"])
+# @uxid routes/airadio_bridge::set_user_key
 def set_user_key():
     """
     Persist a per-user AI-Radio API key for this workspace.
@@ -1712,6 +1775,7 @@ def set_user_key():
 
 
 @airadio_bp.route("/api/airadio/reply-to-send", methods=["POST"])
+# @uxid routes/airadio_bridge::reply_to_send
 def reply_to_send():
     """
     Reply to a song a friend sent you by sending another song back.

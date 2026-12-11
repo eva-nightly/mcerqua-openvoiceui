@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 vault_bp = Blueprint('vault', __name__)
 
 
+# @uxid routes/vault::_platform_admin_only
 def _platform_admin_only(view):
     """SEC-069: the platform-setup surface edits .platform-oauth.env — the
     PLATFORM's shared OAuth app credentials, consumed by every tenant's OVU.
@@ -52,6 +53,7 @@ def _platform_admin_only(view):
     return wrapped
 
 
+# @uxid routes/vault::_get_username
 def _get_username() -> str:
     """
     Determine the current client username.
@@ -69,6 +71,7 @@ def _get_username() -> str:
 # ---------------------------------------------------------------------------
 
 @vault_bp.route('/api/vault/credentials', methods=['GET'])
+# @uxid routes/vault::list_credentials
 def list_credentials():
     """
     List all credentials with status — merged from platform catalog + installed plugins.
@@ -104,6 +107,7 @@ def list_credentials():
 
 
 @vault_bp.route('/api/vault/credentials/<cred_id>', methods=['PUT'])
+# @uxid routes/vault::update_credential
 def update_credential(cred_id):
     """
     Set/update a credential value.
@@ -198,6 +202,7 @@ def update_credential(cred_id):
     })
 
 
+# @uxid routes/vault::_validate_before_save
 def _validate_before_save(username: str, cred_id: str, fields: dict):
     """Run the credential's validator on (saved values + this save). Returns
     None when the credential has no validator, else {verdict, message, checks,
@@ -228,6 +233,7 @@ def _validate_before_save(username: str, cred_id: str, fields: dict):
 
 
 @vault_bp.route('/api/vault/credentials', methods=['POST'])
+# @uxid routes/vault::add_credential
 def add_credential():
     """
     Add a custom credential not in any catalog.
@@ -252,6 +258,7 @@ def add_credential():
 
 
 @vault_bp.route('/api/vault/credentials/<cred_id>', methods=['DELETE'])
+# @uxid routes/vault::remove_credential
 def remove_credential(cred_id):
     """Delete a custom credential. Only works for user-added custom credentials."""
     from services.vault import delete_credential, read_vault
@@ -271,6 +278,7 @@ def remove_credential(cred_id):
 # ---------------------------------------------------------------------------
 
 @vault_bp.route('/api/vault/credentials/<cred_id>/test', methods=['POST'])
+# @uxid routes/vault::test_credential_endpoint
 def test_credential_endpoint(cred_id):
     """Test a credential by hitting the provider's test endpoint."""
     from services.vault import test_credential
@@ -284,6 +292,7 @@ def test_credential_endpoint(cred_id):
 # ---------------------------------------------------------------------------
 
 @vault_bp.route('/api/vault/oauth/<cred_id>/connect', methods=['GET'])
+# @uxid routes/vault::oauth_connect
 def oauth_connect(cred_id):
     """
     Start an OAuth flow. Returns the authorization URL to redirect the user to.
@@ -300,6 +309,7 @@ def oauth_connect(cred_id):
 
 
 @vault_bp.route('/api/vault/oauth/callback/<provider>', methods=['GET'])
+# @uxid routes/vault::oauth_callback
 def oauth_callback(provider):
     """
     OAuth callback — exchange auth code for tokens.
@@ -348,6 +358,7 @@ def oauth_callback(provider):
 
 
 @vault_bp.route('/api/vault/oauth/relay/<provider>', methods=['GET'])
+# @uxid routes/vault::oauth_relay
 def oauth_relay(provider):
     """Single platform callback for providers that accept one (or a few)
     redirect URIs. Forwards the browser, with code + state untouched, to the
@@ -373,6 +384,7 @@ def oauth_relay(provider):
 # ---------------------------------------------------------------------------
 
 @vault_bp.route('/api/vault/connectors', methods=['GET'])
+# @uxid routes/vault::list_connectors
 def list_connectors():
     """Card data for the Connectors view: every OAuth service, its connected
     account, and — for connectors that fill another credential (Supabase) —
@@ -420,11 +432,13 @@ def list_connectors():
     return jsonify({'connectors': out, 'relay_origin': relay_origin})
 
 
+# @uxid routes/vault::_connector_error
 def _connector_error(exc):
     return jsonify({'ok': False, 'code': exc.code, 'message': exc.message}), exc.status
 
 
 @vault_bp.route('/api/vault/connectors/supabase/projects', methods=['GET'])
+# @uxid routes/vault::supabase_projects
 def supabase_projects():
     """Organizations + projects the Supabase connection can see, and whether
     the currently saved Project URL is one of them."""
@@ -436,6 +450,7 @@ def supabase_projects():
 
 
 @vault_bp.route('/api/vault/connectors/supabase/select', methods=['POST'])
+# @uxid routes/vault::supabase_select
 def supabase_select():
     """Body {"ref": "<project ref>"}: fill the supabase credential (URL,
     anon key, service role key) from that project via the Management API."""
@@ -450,6 +465,7 @@ def supabase_select():
 
 
 @vault_bp.route('/api/vault/oauth/<cred_id>/disconnect', methods=['POST'])
+# @uxid routes/vault::oauth_disconnect
 def oauth_disconnect(cred_id):
     """Disconnect an OAuth connection."""
     from services.vault import disconnect_oauth
@@ -459,6 +475,7 @@ def oauth_disconnect(cred_id):
 
 
 @vault_bp.route('/api/vault/oauth/<cred_id>/status', methods=['GET'])
+# @uxid routes/vault::oauth_status
 def oauth_status(cred_id):
     """Get the status of an OAuth connection."""
     from services.vault import get_oauth_status
@@ -472,6 +489,7 @@ def oauth_status(cred_id):
 # ---------------------------------------------------------------------------
 
 @vault_bp.route('/api/vault/sync', methods=['POST'])
+# @uxid routes/vault::sync_all_endpoint
 def sync_all_endpoint():
     """Re-sync ALL credentials to ALL consumers."""
     from services.vault import sync_all
@@ -481,6 +499,7 @@ def sync_all_endpoint():
 
 
 @vault_bp.route('/api/vault/sync/<cred_id>', methods=['POST'])
+# @uxid routes/vault::sync_one_endpoint
 def sync_one_endpoint(cred_id):
     """Re-sync one credential to its consumers."""
     from services.vault import sync_credential
@@ -651,6 +670,7 @@ _PLATFORM_PROVIDERS = [
 ]
 
 
+# @uxid routes/vault::_relay_providers
 def _relay_providers() -> set:
     """OAuth providers whose catalog entries use the single-callback relay."""
     from services.vault import get_platform_catalog
@@ -661,6 +681,7 @@ def _relay_providers() -> set:
     }
 
 
+# @uxid routes/vault::_redirect_note
 def _redirect_note(provider_id: str) -> str:
     from services.connectors import relay_base_url
     if provider_id not in _relay_providers():
@@ -673,6 +694,7 @@ def _redirect_note(provider_id: str) -> str:
             'in .platform-oauth.env to register a single URL instead.')
 
 
+# @uxid routes/vault::_platform_oauth_env_path
 def _platform_oauth_env_path():
     """Return the path to .platform-oauth.env using the same resolution
     logic as services/vault.py."""
@@ -680,6 +702,7 @@ def _platform_oauth_env_path():
     return _PLATFORM_OAUTH_ENV
 
 
+# @uxid routes/vault::_read_platform_oauth_env
 def _read_platform_oauth_env() -> dict:
     """Parse .platform-oauth.env into a dict. Empty/missing → {}."""
     path = _platform_oauth_env_path()
@@ -698,17 +721,20 @@ def _read_platform_oauth_env() -> dict:
     return result
 
 
+# @uxid routes/vault::PlatformOAuthEnvWriteError
 class PlatformOAuthEnvWriteError(Exception):
     """Raised by _write_platform_oauth_env when the write cannot be made or
     cannot be PROVEN to have landed. `code` is the machine-readable reason the
     route returns to the caller."""
 
+    # @uxid routes/vault::PlatformOAuthEnvWriteError.__init__
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
         self.message = message
 
 
+# @uxid routes/vault::_platform_env_writable
 def _platform_env_writable(path) -> bool:
     """True iff the process can write `path` (existing file) — os.access
     reports False both for mode bits and for a read-only mount (EROFS), which
@@ -716,6 +742,7 @@ def _platform_env_writable(path) -> bool:
     return os.access(path, os.W_OK)
 
 
+# @uxid routes/vault::_write_platform_oauth_env
 def _write_platform_oauth_env(updates: dict) -> None:
     """Update .platform-oauth.env with the given key/value pairs.
     Preserves comments, blank lines, and ordering. Atomic write.
@@ -772,6 +799,7 @@ def _write_platform_oauth_env(updates: dict) -> None:
             f'Write to {path} did not land for: {", ".join(sorted(missing))}.')
 
 
+# @uxid routes/vault::_redirect_uris_for_provider
 def _redirect_uris_for_provider(provider_id: str) -> list[str]:
     """Build the redirect URI list for a provider, one per live client.
     Reads /mnt/system/base/registry.json if available, falls back to
@@ -809,6 +837,7 @@ def _redirect_uris_for_provider(provider_id: str) -> list[str]:
 
 @vault_bp.route('/api/vault/platform-setup', methods=['GET'])
 @_platform_admin_only
+# @uxid routes/vault::platform_setup_get
 def platform_setup_get():
     """Return the current Platform Setup state — list of OAuth providers
     with configuration status, env vars, and redirect URIs."""
@@ -855,6 +884,7 @@ def platform_setup_get():
 
 @vault_bp.route('/api/vault/platform-setup/<provider_id>', methods=['PUT'])
 @_platform_admin_only
+# @uxid routes/vault::platform_setup_put
 def platform_setup_put(provider_id):
     """Update an OAuth provider's client_id and client_secret. Body:
     {"client_id": "...", "client_secret": "..."}.
@@ -908,6 +938,7 @@ def platform_setup_put(provider_id):
 
 @vault_bp.route('/api/vault/platform-setup/<provider_id>', methods=['DELETE'])
 @_platform_admin_only
+# @uxid routes/vault::platform_setup_delete
 def platform_setup_delete(provider_id):
     """Clear an OAuth provider's credentials."""
     import os as _os
@@ -932,6 +963,7 @@ def platform_setup_delete(provider_id):
 # Helpers
 # ---------------------------------------------------------------------------
 
+# @uxid routes/vault::_oauth_callback_html
 def _oauth_callback_html(success: bool, message: str) -> str:
     """Return HTML that closes the popup and notifies the parent window.
 

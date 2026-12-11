@@ -116,6 +116,7 @@ ALL_FILES = {**APP_FILES, **OPENCLAW_FILES}
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+# @uxid routes/instructions::_read_file
 def _read_file(path: Path) -> tuple[str | None, str | None]:
     """Returns (content, error). error is None on success."""
     try:
@@ -127,6 +128,7 @@ def _read_file(path: Path) -> tuple[str | None, str | None]:
         return None, 'Read failed'
 
 
+# @uxid routes/instructions::_write_file
 def _write_file(path: Path, content: str) -> str | None:
     """Returns error string or None on success."""
     try:
@@ -141,6 +143,7 @@ def _write_file(path: Path, content: str) -> str | None:
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @instructions_bp.route('/api/instructions', methods=['GET'])
+# @uxid routes/instructions::list_instructions
 def list_instructions():
     """List all registered instruction files with metadata."""
     result = []
@@ -160,6 +163,7 @@ def list_instructions():
 
 
 @instructions_bp.route('/api/instructions/<name>', methods=['GET'])
+# @uxid routes/instructions::get_instruction
 def get_instruction(name: str):
     """Read a single instruction file."""
     if name not in ALL_FILES:
@@ -192,6 +196,7 @@ def get_instruction(name: str):
 
 
 @instructions_bp.route('/api/instructions/<name>', methods=['PUT'])
+# @uxid routes/instructions::update_instruction
 def update_instruction(name: str):
     """Write new content to an instruction file."""
     if name not in ALL_FILES:

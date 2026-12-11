@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 tools_bp = Blueprint("tools", __name__)
 
 
+# @uxid routes/tools::_profiles_dir
 def _profiles_dir() -> Path:
     """Resolve the LIVE profiles dir the same way ProfileManager does.
 
@@ -71,6 +72,7 @@ SSE_MAX_LIFETIME_SECS = 3600.0
 # Helpers
 # ---------------------------------------------------------------------------
 
+# @uxid routes/tools::_tenant
 def _tenant() -> Optional[str]:
     return (
         os.getenv("JAMBOT_TENANT")
@@ -80,6 +82,7 @@ def _tenant() -> Optional[str]:
     )
 
 
+# @uxid routes/tools::_user_id
 def _user_id() -> Optional[str]:
     try:
         from services.auth import get_token_from_request, verify_clerk_token
@@ -89,6 +92,7 @@ def _user_id() -> Optional[str]:
         return None
 
 
+# @uxid routes/tools::_profile_tool_grants
 def _profile_tool_grants(profile_id: Optional[str]) -> Tuple[Set[str], Set[str]]:
     """(capabilities, allow_dangerous) for a profile.
 
@@ -136,6 +140,7 @@ def _profile_tool_grants(profile_id: Optional[str]) -> Tuple[Set[str], Set[str]]
     return set(), set()
 
 
+# @uxid routes/tools::_log_invocation
 def _log_invocation(tool: str, params: Dict[str, Any], *, profile: Optional[str],
                     user_id: Optional[str], outcome: str) -> None:
     """Audit line. The surface must be reviewable after the fact, not only gated
@@ -151,6 +156,7 @@ def _log_invocation(tool: str, params: Dict[str, Any], *, profile: Optional[str]
 # ---------------------------------------------------------------------------
 
 @tools_bp.route("/api/tools/catalog", methods=["GET"])
+# @uxid routes/tools::get_catalog
 def get_catalog():
     """Catalog filtered to what this profile may use.
 
@@ -171,6 +177,7 @@ def get_catalog():
 # ---------------------------------------------------------------------------
 
 @tools_bp.route("/api/tools/invoke", methods=["POST"])
+# @uxid routes/tools::invoke
 def invoke():
     """Execute a server-side tool.
 
@@ -275,6 +282,7 @@ SYNC_HANDLERS: Dict[str, Any] = {}
 # ---------------------------------------------------------------------------
 
 @tools_bp.route("/api/tools/jobs/<job_id>", methods=["GET"])
+# @uxid routes/tools::get_job
 def get_job(job_id: str):
     job = tool_jobs.get(job_id)
     if not job:
@@ -283,6 +291,7 @@ def get_job(job_id: str):
 
 
 @tools_bp.route("/api/tools/jobs", methods=["GET"])
+# @uxid routes/tools::list_jobs
 def list_jobs():
     return jsonify({
         "jobs": tool_jobs.list_jobs(
@@ -297,6 +306,7 @@ def list_jobs():
 # ---------------------------------------------------------------------------
 
 @tools_bp.route("/api/tools/events", methods=["GET"])
+# @uxid routes/tools::events
 def events():
     """Stream job completions to the browser.
 

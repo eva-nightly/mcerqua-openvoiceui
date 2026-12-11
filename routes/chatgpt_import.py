@@ -34,6 +34,7 @@ _MAX_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB — exports can be large
 
 
 @chatgpt_import_bp.route('/api/import/chatgpt', methods=['POST'])
+# @uxid routes/chatgpt_import::import_chatgpt
 def import_chatgpt():
     """Accept a ChatGPT export ZIP, parse it, store conversations."""
     from services.chatgpt_parser import parse_chatgpt_export
@@ -78,6 +79,7 @@ def import_chatgpt():
 
 
 @chatgpt_import_bp.route('/api/import/chatgpt/conversations', methods=['GET'])
+# @uxid routes/chatgpt_import::list_imported_conversations
 def list_imported_conversations():
     """List all imported ChatGPT conversations from the index."""
     index_path = IMPORT_DIR / 'index.json'
@@ -116,6 +118,7 @@ def list_imported_conversations():
 
 
 @chatgpt_import_bp.route('/api/import/chatgpt/conversation/<path:filename>', methods=['GET'])
+# @uxid routes/chatgpt_import::get_imported_conversation
 def get_imported_conversation(filename):
     """Get the markdown content of a single imported conversation."""
     # Prevent path traversal
@@ -137,6 +140,7 @@ def get_imported_conversation(filename):
 
 
 @chatgpt_import_bp.route('/api/import/chatgpt/status', methods=['GET'])
+# @uxid routes/chatgpt_import::import_status
 def import_status():
     """Get current import status and stats."""
     index_path = IMPORT_DIR / 'index.json'

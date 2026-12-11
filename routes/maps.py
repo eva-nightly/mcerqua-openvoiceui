@@ -39,11 +39,13 @@ _VALID_MODES = {'driving', 'walking', 'bicycling', 'transit'}
 _MODE_ALIASES = {'cycling': 'bicycling', 'bike': 'bicycling', 'car': 'driving'}
 
 
+# @uxid routes/maps::_api_key
 def _api_key() -> str:
     return os.environ.get('GOOGLE_MAPS_API_KEY', '').strip()
 
 
 @maps_bp.route('/api/maps/config', methods=['GET'])
+# @uxid routes/maps::maps_config
 def maps_config():
     """Return the Google Maps API key for canvas pages to load the JS API."""
     key = _api_key()
@@ -53,6 +55,7 @@ def maps_config():
 
 
 @maps_bp.route('/api/maps/directions', methods=['POST'])
+# @uxid routes/maps::maps_directions
 def maps_directions():
     """Server-side Directions API lookup (REST, not JS).
 

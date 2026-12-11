@@ -34,6 +34,7 @@ plugins_bp = Blueprint("plugins", __name__)
 
 
 @plugins_bp.route("/api/plugins", methods=["GET"])
+# @uxid routes/plugins::list_installed
 def list_installed():
     """Return all installed plugins with status."""
     plugins = get_installed_plugins()
@@ -60,6 +61,7 @@ def list_installed():
 
 
 @plugins_bp.route("/api/plugins/available", methods=["GET"])
+# @uxid routes/plugins::list_available
 def list_available():
     """Return plugins in the catalog that aren't installed yet."""
     plugins = get_available_plugins()
@@ -83,6 +85,7 @@ def list_available():
 
 
 @plugins_bp.route("/api/plugins/assets", methods=["GET"])
+# @uxid routes/plugins::plugin_assets
 def plugin_assets():
     """
     Return script and CSS URLs for installed face plugins.
@@ -102,6 +105,7 @@ def plugin_assets():
     return jsonify({"scripts": scripts, "styles": styles})
 
 
+# @uxid routes/plugins::_schedule_restart
 def _schedule_restart(delay=2):
     """Schedule an app restart after a delay so the HTTP response can be sent first."""
     def _do_restart():
@@ -114,6 +118,7 @@ def _schedule_restart(delay=2):
 
 
 @plugins_bp.route("/api/plugins/restart", methods=["POST"])
+# @uxid routes/plugins::restart_app
 def restart_app():
     """Restart the app to activate newly installed/removed plugins.
     Docker restart policy (unless-stopped) will bring the container back up."""
@@ -123,6 +128,7 @@ def restart_app():
 
 
 @plugins_bp.route("/api/plugins/<plugin_id>/install", methods=["POST"])
+# @uxid routes/plugins::install
 def install(plugin_id):
     """Install a plugin from the catalog. Handles container provisioning if needed."""
     body = request.get_json(silent=True) or {}
@@ -163,6 +169,7 @@ def install(plugin_id):
 
 
 @plugins_bp.route("/api/plugins/<plugin_id>", methods=["DELETE"])
+# @uxid routes/plugins::uninstall
 def uninstall(plugin_id):
     """Uninstall a plugin. Handles container deprovisioning if needed."""
     if not uninstall_plugin(plugin_id):
@@ -174,6 +181,7 @@ def uninstall(plugin_id):
 
 
 @plugins_bp.route("/api/plugins/<plugin_id>/container", methods=["GET"])
+# @uxid routes/plugins::plugin_container_status
 def plugin_container_status(plugin_id):
     """Check container status for a plugin that requires infrastructure."""
     status = get_container_status(plugin_id)
@@ -183,6 +191,7 @@ def plugin_container_status(plugin_id):
 
 
 @plugins_bp.route("/api/plugins/<plugin_id>/config", methods=["GET"])
+# @uxid routes/plugins::get_config
 def get_config(plugin_id):
     """Read current config from a running gateway plugin."""
     config = get_plugin_config(plugin_id)
@@ -192,6 +201,7 @@ def get_config(plugin_id):
 
 
 @plugins_bp.route("/api/plugins/<plugin_id>/config", methods=["PUT"])
+# @uxid routes/plugins::save_config
 def save_config(plugin_id):
     """Update config for an installed gateway plugin. Restarts container."""
     body = request.get_json(silent=True) or {}

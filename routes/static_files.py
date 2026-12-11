@@ -51,6 +51,7 @@ UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 UPLOADS_INDEX = UPLOADS_DIR / '.uploads-index.jsonl'
 
 
+# @uxid routes/static_files::append_upload_index
 def append_upload_index(record: dict) -> None:
     """Append one entry to the uploads ledger. Fail-soft: an index problem
     must never fail the upload itself."""
@@ -128,6 +129,7 @@ DJ_SOUNDS = {
 # Routes
 # ---------------------------------------------------------------------------
 
+# @uxid routes/static_files::_safe_path
 def _safe_path(base_dir: Path, *parts) -> Path | None:
     """
     Resolve a path within base_dir, rejecting any traversal outside it.
@@ -144,6 +146,7 @@ def _safe_path(base_dir: Path, *parts) -> Path | None:
 
 
 @static_files_bp.route('/sounds/<path:filepath>')
+# @uxid routes/static_files::serve_sound
 def serve_sound(filepath):
     """Serve sound effect files (including subdirectories like DJ-clips/)"""
     sound_path = _safe_path(SOUNDS_DIR, filepath)
@@ -184,6 +187,7 @@ _BLOCKED_EXTENSIONS = {
 _CTRL_RE = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
 
 
+# @uxid routes/static_files::_sanitize_text
 def _sanitize_text(text: str) -> str:
     """Strip control chars, collapse excessive blank lines, cap at binary preview limit.
     Used by PDF/DOCX/XLSX/PPTX extractors — they don't signal truncation back to
@@ -193,6 +197,7 @@ def _sanitize_text(text: str) -> str:
     return text[:_MAX_BINARY_PREVIEW_CHARS].strip()
 
 
+# @uxid routes/static_files::_read_text_preview
 def _read_text_preview(path: Path) -> tuple[str, bool]:
     """Read a text file for inline preview. Returns (sanitized_text, truncated).
     Never loads more than _MAX_PREVIEW_CHARS + 1 chars into memory, so large
@@ -205,6 +210,7 @@ def _read_text_preview(path: Path) -> tuple[str, bool]:
     return cleaned.strip(), truncated
 
 
+# @uxid routes/static_files::_extract_pdf
 def _extract_pdf(path: Path) -> str:
     """Extract text from a PDF using pypdf. Returns sanitized string."""
     from pypdf import PdfReader
@@ -219,6 +225,7 @@ def _extract_pdf(path: Path) -> str:
     return _sanitize_text('\n\n'.join(pages))
 
 
+# @uxid routes/static_files::_extract_docx
 def _extract_docx(path: Path) -> str:
     """Extract text from a .docx using python-docx. Returns sanitized string."""
     from docx import Document
@@ -236,6 +243,7 @@ def _extract_docx(path: Path) -> str:
     return _sanitize_text('\n'.join(parts))
 
 
+# @uxid routes/static_files::_extract_xlsx
 def _extract_xlsx(path: Path) -> str:
     """Extract cell values from a .xlsx using openpyxl. Returns sanitized string."""
     import openpyxl
@@ -253,6 +261,7 @@ def _extract_xlsx(path: Path) -> str:
     return _sanitize_text('\n'.join(parts))
 
 
+# @uxid routes/static_files::_extract_pptx
 def _extract_pptx(path: Path) -> str:
     """Extract text from a .pptx using python-pptx. Returns sanitized string."""
     from pptx import Presentation
@@ -272,6 +281,7 @@ def _extract_pptx(path: Path) -> str:
     return _sanitize_text('\n'.join(parts))
 
 
+# @uxid routes/static_files::_call_skill_runner
 def _call_skill_runner(path: Path, original_name: str) -> str | None:
     """
     Try to extract document text via the shared skill-runner service.
@@ -297,6 +307,7 @@ def _call_skill_runner(path: Path, original_name: str) -> str | None:
 
 
 @static_files_bp.route('/api/upload', methods=['POST'])
+# @uxid routes/static_files::upload_file
 def upload_file():
     """Accept a file upload from the text panel and save to uploads/."""
     import mimetypes
@@ -525,6 +536,7 @@ def upload_file():
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/static_files::_env_int
 def _env_int(name: str, default: int) -> int:
     try:
         return int(os.getenv(name, str(default)))
@@ -550,6 +562,7 @@ _CHUNK_GRANT_RE = re.compile(r'^g1\.([0-9]{1,12})\.([0-9a-f]{16})\.([0-9a-f]{64}
 _CHUNK_CTRL_RE = re.compile(r'[\x00-\x1f\x7f]')
 
 
+# @uxid routes/static_files::_chunk_dir
 def _chunk_dir() -> Path:
     # uploads/ is agent-writable: create/verify .chunks with a no-follow walk (a
     # `.chunks -> /elsewhere` symlink is refused), and do every staging-file
@@ -558,12 +571,14 @@ def _chunk_dir() -> Path:
     return UPLOADS_DIR / '.chunks'
 
 
+# @uxid routes/static_files::_chunk_dirfd
 def _chunk_dirfd() -> int:
     from services.safe_open import open_dir_beneath
     _chunk_dir()
     return open_dir_beneath(UPLOADS_DIR, '.chunks')
 
 
+# @uxid routes/static_files::_chunk_key
 def _chunk_key() -> bytes:
     """This instance's signing key. Created once with O_EXCL; a reader that catches another
     worker between create and write waits for the bytes instead of minting a second key."""
@@ -594,6 +609,7 @@ def _chunk_key() -> bytes:
     raise RuntimeError('chunked upload signing key is unreadable')
 
 
+# @uxid routes/static_files::_chunk_tenant
 def _chunk_tenant() -> str:
     """What a signature is bound to: the tenant name when the container has one, else the host
     the request came in on. A token minted for one tenant never verifies on another."""
@@ -601,12 +617,14 @@ def _chunk_tenant() -> str:
     return t or (request.host or '').split(':')[0].lower()
 
 
+# @uxid routes/static_files::_chunk_sig
 def _chunk_sig(*parts) -> str:
     import hashlib
     msg = '|'.join(str(p) for p in parts).encode('utf-8')
     return hmac.new(_chunk_key(), msg, hashlib.sha256).hexdigest()
 
 
+# @uxid routes/static_files::mint_upload_grant
 def mint_upload_grant(ttl: int | None = None) -> str:
     """A short-lived grant to START chunked uploads, for a page served to a signed-in viewer."""
     import secrets
@@ -616,6 +634,7 @@ def mint_upload_grant(ttl: int | None = None) -> str:
     return f'g1.{exp}.{nonce}.{_chunk_sig("grant", exp, nonce, _chunk_tenant())}'
 
 
+# @uxid routes/static_files::_upload_grant_ok
 def _upload_grant_ok(token: str) -> bool:
     import time
     m = _CHUNK_GRANT_RE.match((token or '').strip())
@@ -642,6 +661,7 @@ UPLOAD_ASSET_COOKIE = 'ovu_upload_assets'
 _UPLOAD_ASSET_RE = re.compile(r'^u1\.([0-9]{1,12})\.([0-9a-f]{16})\.([0-9a-f]{64})$')
 
 
+# @uxid routes/static_files::upload_asset_grant_ttl_s
 def upload_asset_grant_ttl_s() -> int:
     """Same lifetime as the /pages/ asset grant (OVU_CANVAS_ASSET_GRANT_TTL_H, default 12 h)."""
     try:
@@ -650,6 +670,7 @@ def upload_asset_grant_ttl_s() -> int:
         return 12 * 3600
 
 
+# @uxid routes/static_files::mint_upload_asset_grant
 def mint_upload_asset_grant() -> str:
     """Grant to load single /uploads/ files, for a viewer a private-page serve has just verified."""
     import secrets
@@ -659,6 +680,7 @@ def mint_upload_asset_grant() -> str:
     return f'u1.{exp}.{nonce}.{_chunk_sig("upload-assets", exp, nonce, _chunk_tenant())}'
 
 
+# @uxid routes/static_files::_upload_asset_cookie_state
 def _upload_asset_cookie_state() -> str:
     """'ok' | 'absent' | 'expired' | 'invalid'. Fails closed."""
     import time
@@ -680,6 +702,7 @@ def _upload_asset_cookie_state() -> str:
         return 'invalid'
 
 
+# @uxid routes/static_files::set_upload_asset_cookie
 def set_upload_asset_cookie(resp):
     """Put a fresh owner-media grant on `resp`. Callers must have verified a Clerk viewer first."""
     resp.set_cookie(UPLOAD_ASSET_COOKIE, mint_upload_asset_grant(), max_age=upload_asset_grant_ttl_s(),
@@ -693,6 +716,7 @@ def set_upload_asset_cookie(resp):
 # (src/app.js), with the fresh token it just took from Clerk. Only a verified Clerk session mints: NOT the agent
 # key (not a browser viewer) and NOT the grant itself (a grant must never renew itself without a session).
 @static_files_bp.route('/api/uploads/grant', methods=['POST'])
+# @uxid routes/static_files::mint_upload_grant_for_shell
 def mint_upload_grant_for_shell():
     if not UPLOADS_REQUIRE_AUTH:
         return '', 204                      # /uploads/ is not gated here: nothing to grant
@@ -703,10 +727,12 @@ def mint_upload_grant_for_shell():
     return set_upload_asset_cookie(resp)
 
 
+# @uxid routes/static_files::_clerk_configured
 def _clerk_configured() -> bool:
     return bool((os.getenv('CLERK_PUBLISHABLE_KEY') or os.getenv('VITE_CLERK_PUBLISHABLE_KEY', '')).strip())
 
 
+# @uxid routes/static_files::_chunk_start_credential
 def _chunk_start_credential(body: dict) -> str | None:
     """Name of the credential that may start an upload, or None. Same rules as the app's auth
     gate (which lets this path through so the page grant can work): no login configured on
@@ -729,6 +755,7 @@ def _chunk_start_credential(body: dict) -> str | None:
     return None
 
 
+# @uxid routes/static_files::_chunk_clean_name
 def _chunk_clean_name(raw: str) -> tuple[str, str]:
     """(original_name, ext) with control characters (NUL included) stripped before anything is
     written; the extension keeps only [a-z0-9] so it can never fail at rename time."""
@@ -739,6 +766,7 @@ def _chunk_clean_name(raw: str) -> tuple[str, str]:
     return name, (f'.{ext}' if ext else '')
 
 
+# @uxid routes/static_files::_chunk_reservations
 def _chunk_reservations(chunk_dir: Path) -> tuple[int, int]:
     """(reserved, still_to_write) across every unfinished upload in this container."""
     import time
@@ -773,10 +801,12 @@ def _chunk_reservations(chunk_dir: Path) -> tuple[int, int]:
     return reserved, pending
 
 
+# @uxid routes/static_files::_chunk_done_marker
 def _chunk_done_marker(chunk_dir: Path, upload_id: str) -> Path:
     return chunk_dir / f'{upload_id}.done.json'
 
 
+# @uxid routes/static_files::public_base_url
 def public_base_url() -> str:
     """The origin a third party / the owner can reach this instance on.
 
@@ -792,6 +822,7 @@ def public_base_url() -> str:
             or (f"https://{tenant}.jam-bot.com" if tenant else request.host_url)).rstrip('/')
 
 
+# @uxid routes/static_files::agent_upload_url
 def agent_upload_url(rel_path: str, *, ttl=None, always_sign: bool = False, base_url: str | None = None) -> str:
     """The absolute URL of one upload as handed to the AGENT (SEC-062).
 
@@ -823,6 +854,7 @@ def agent_upload_url(rel_path: str, *, ttl=None, always_sign: bool = False, base
         return bare
 
 
+# @uxid routes/static_files::_with_agent_url
 def _with_agent_url(result):
     """A chunked-upload result as returned to the client: url_full signed per agent_upload_url.
     The stored done-marker keeps the bare URL (a resent slice re-signs it fresh)."""
@@ -831,6 +863,7 @@ def _with_agent_url(result):
     return result
 
 
+# @uxid routes/static_files::_chunk_stored_result
 def _chunk_stored_result(done_marker: Path):
     try:
         return json.loads(Anchored(UPLOADS_DIR, done_marker).read_text(max_bytes=65536))
@@ -839,6 +872,7 @@ def _chunk_stored_result(done_marker: Path):
 
 
 @static_files_bp.route('/api/upload/chunk/start', methods=['POST'])
+# @uxid routes/static_files::upload_file_chunk_start
 def upload_file_chunk_start():
     """Authorize, validate and reserve one large upload; return its signed upload_id."""
     import fcntl
@@ -908,6 +942,7 @@ def upload_file_chunk_start():
     return jsonify({'ok': True, 'upload_id': token, 'size': size, 'expires': exp})
 
 
+# @uxid routes/static_files::_chunk_finish
 def _chunk_finish(chunk_dir: Path, uid: str, partial: Path, done_marker: Path, meta: dict) -> dict:
     """Move a complete partial into uploads/. Called holding the partial's lock. The result is
     written FIRST, then the rename: a slice that finds the partial gone always finds the result,
@@ -957,6 +992,7 @@ def _chunk_finish(chunk_dir: Path, uid: str, partial: Path, done_marker: Path, m
 
 
 @static_files_bp.route('/api/upload/chunk', methods=['POST'])
+# @uxid routes/static_files::upload_file_chunk
 def upload_file_chunk():
     """Append one slice of a started upload; finalize into uploads/ on the last slice."""
     import fcntl
@@ -1066,6 +1102,7 @@ def upload_file_chunk():
 
 
 @static_files_bp.route('/static/emulators/<path:filepath>')
+# @uxid routes/static_files::serve_emulator
 def serve_emulator(filepath):
     """Serve bundled emulator files (js-dos, etc.) from /app/static/emulators/."""
     emulators_dir = STATIC_DIR / 'emulators'
@@ -1123,6 +1160,7 @@ _UPLOADS_SHADOW_MAX_BYTES = 5 * 1024 * 1024
 _BUILTIN_PRIVATE_PREFIXES = ('field-dock/', 'sms/', 'voice-clips/')
 
 
+# @uxid routes/static_files::_private_prefixes
 def _private_prefixes():
     extra = os.getenv('UPLOADS_PRIVATE_PREFIXES', '')
     out = list(_BUILTIN_PRIVATE_PREFIXES)
@@ -1140,6 +1178,7 @@ def _private_prefixes():
 _PROVENANCE_SIDECAR_SUFFIXES = ('.meta.json', '.social.json')
 
 
+# @uxid routes/static_files::_is_provenance_sidecar
 def _is_provenance_sidecar(filename):
     """True for a provenance record beside a media file (<name>.meta.json / <name>.social.json). Case-folded, judged
     on the last path part, so 'x.PNG.Meta.JSON' and 'sub/x.png.meta.json' are caught too."""
@@ -1147,6 +1186,7 @@ def _is_provenance_sidecar(filename):
     return name.endswith(_PROVENANCE_SIDECAR_SUFFIXES)
 
 
+# @uxid routes/static_files::_upload_is_private
 def _upload_is_private(rel_path):
     """True when a path relative to UPLOADS_DIR (posix, already resolved) is in an always-private
     area. Case-folded so 'Field-Dock/' cannot slip past on a case-insensitive filesystem. The area's
@@ -1155,6 +1195,7 @@ def _upload_is_private(rel_path):
     return any(rel.startswith(p.lower()) for p in _private_prefixes())
 
 
+# @uxid routes/static_files::_upload_rel
 def _upload_rel(path):
     """The resolved path of `path` relative to the resolved UPLOADS_DIR, posix; '' if outside."""
     try:
@@ -1163,6 +1204,7 @@ def _upload_rel(path):
         return ''
 
 
+# @uxid routes/static_files::_upload_has_session
 def _upload_has_session():
     from services.auth import get_token_from_request, verify_clerk_token
     try:
@@ -1172,6 +1214,7 @@ def _upload_has_session():
         return False
 
 
+# @uxid routes/static_files::_upload_session_state
 def _upload_session_state():
     """'ok' | 'absent' | why a presented token failed. The grant is decided by verify_clerk_token
     alone; the failure reason is a diagnostic. 'expired' is the common one: the __session cookie
@@ -1195,6 +1238,7 @@ def _upload_session_state():
     return why if why in ('expired', 'not-allowed', 'allowlist-empty', 'no-keys') else 'invalid'
 
 
+# @uxid routes/static_files::_upload_agent_key_state
 def _upload_agent_key_state():
     """The internal agent key, checked exactly as app.require_auth does (X-Agent-Key vs
     AGENT_API_KEY, no grant when the key is unset), with a constant-time comparison."""
@@ -1207,11 +1251,13 @@ def _upload_agent_key_state():
     return 'ok' if hmac.compare_digest(presented.encode('utf-8'), expected.encode('utf-8')) else 'invalid'
 
 
+# @uxid routes/static_files::_upload_signature_state
 def _upload_signature_state(filename):
     from services import upload_links
     return upload_links.verify('/uploads/' + filename, request.args.get('exp'), request.args.get('sig'))
 
 
+# @uxid routes/static_files::_upload_public_page_state
 def _upload_public_page_state(filename):
     """'ok' when a public page embeds exactly this file, else 'absent'. Fails closed."""
     import posixpath
@@ -1226,6 +1272,7 @@ def _upload_public_page_state(filename):
         return 'absent'
 
 
+# @uxid routes/static_files::_upload_is_sms_only
 def _upload_is_sms_only(filename, resolved_rel=None):
     """True when the ONLY always-private area this request touches is the built-in uploads/sms/ (inbound MMS).
     Judged on the path as requested AND the resolved path (a top-level symlink into sms/ counts). Any other
@@ -1244,6 +1291,7 @@ def _upload_is_sms_only(filename, resolved_rel=None):
     return saw_sms
 
 
+# @uxid routes/static_files::_upload_grants
 def _upload_grants(filename, listing=False, private=False, owner_media=False):
     """Evaluate grants cheapest-first, stopping at the first that holds. Returns
     (granted_by or None, {grant: state}) — states are only complete when nothing granted.
@@ -1268,6 +1316,7 @@ def _upload_grants(filename, listing=False, private=False, owner_media=False):
     return None, states
 
 
+# @uxid routes/static_files::_upload_deny_reason
 def _upload_deny_reason(states):
     """The most specific reason: the first PRESENTED credential that failed, else no credential."""
     for name in ('signature', 'agent_key', 'session', 'upload_cookie'):
@@ -1276,10 +1325,12 @@ def _upload_deny_reason(states):
     return 'no-credential'
 
 
+# @uxid routes/static_files::_upload_wants_html
 def _upload_wants_html():
     return request.headers.get('Accept', '').startswith('text/html')
 
 
+# @uxid routes/static_files::_upload_enforce_action
 def _upload_enforce_action(listing=False):
     """What enforce would answer this request: a browser navigation is sent through the login
     shell, which refreshes a stale session and comes straight back (the canvas-page bounce);
@@ -1287,6 +1338,7 @@ def _upload_enforce_action(listing=False):
     return 'login-redirect' if (not listing and _upload_wants_html()) else '401'
 
 
+# @uxid routes/static_files::_upload_shadow_rotate
 def _upload_shadow_rotate():
     """The would-deny log is the SEC-062 enforce gate's evidence. A hard stop at the size cap blinded
     it silently (allstate stopped recording 2026-12-07 18:20Z), so a full log is RENAMED to
@@ -1315,6 +1367,7 @@ def _upload_shadow_rotate():
         return False
 
 
+# @uxid routes/static_files::_upload_shadow_record
 def _upload_shadow_record(filename, exists, states=None, reason=None, listing=False, mode=None):
     try:
         if UPLOADS_SHADOW_LOG.exists() and UPLOADS_SHADOW_LOG.stat().st_size > _UPLOADS_SHADOW_MAX_BYTES:
@@ -1336,6 +1389,7 @@ def _upload_shadow_record(filename, exists, states=None, reason=None, listing=Fa
         logger.warning('[uploads-auth] shadow record failed: %s', e)
 
 
+# @uxid routes/static_files::_upload_access_denied
 def _upload_access_denied(filename, exists, listing=False, private=False, resolved_rel=None):
     """None = serve. Otherwise the deny response.
 
@@ -1376,6 +1430,7 @@ _UPLOADS_LISTING = '(listing) /api/uploads'
 
 
 @static_files_bp.route('/api/uploads', methods=['GET'])
+# @uxid routes/static_files::list_uploads
 def list_uploads():
     """List uploaded files. Optional ?type=image|text filter.
 
@@ -1414,6 +1469,7 @@ def list_uploads():
 
 
 @static_files_bp.route('/uploads/<path:filename>')
+# @uxid routes/static_files::serve_upload
 def serve_upload(filename):
     """Serve uploaded files (path traversal guarded).
 
@@ -1510,6 +1566,7 @@ def serve_upload(filename):
 
 
 @static_files_bp.route('/src/<path:filepath>')
+# @uxid routes/static_files::serve_src
 def serve_src(filepath):
     """Serve frontend source files (JS, CSS modules)"""
     # P7-T3 security: prevent path traversal (same guard used by serve_sound)
@@ -1533,6 +1590,7 @@ def serve_src(filepath):
 
 
 @static_files_bp.route('/known_faces/<name>/<filename>')
+# @uxid routes/static_files::serve_face_photo
 def serve_face_photo(name, filename):
     """Serve face photos for the My Face section.
 
@@ -1552,6 +1610,7 @@ def serve_face_photo(name, filename):
 
 
 @static_files_bp.route('/api/dj-sound', methods=['GET'])
+# @uxid routes/static_files::handle_dj_sound
 def handle_dj_sound():
     """
     DJ Soundboard endpoint.
@@ -1629,6 +1688,7 @@ def handle_dj_sound():
 
 
 @static_files_bp.route('/manifest.json')
+# @uxid routes/static_files::serve_manifest
 def serve_manifest():
     """PWA Web App Manifest — dynamically injects CLIENT_NAME for per-tenant PWA identity"""
     import json as _json, os as _os
@@ -1647,6 +1707,7 @@ def serve_manifest():
 
 
 @static_files_bp.route('/sw.js')
+# @uxid routes/static_files::serve_sw
 def serve_sw():
     """PWA Service Worker — must be served from root scope"""
     path = STATIC_DIR / 'sw.js'
@@ -1657,6 +1718,7 @@ def serve_sw():
 
 
 @static_files_bp.route('/static/icons/<filename>')
+# @uxid routes/static_files::serve_icon
 def serve_icon(filename):
     """PWA icons.
 
@@ -1674,6 +1736,7 @@ def serve_icon(filename):
 
 
 @static_files_bp.route('/install')
+# @uxid routes/static_files::serve_install
 def serve_install():
     """PWA install landing page"""
     path = STATIC_DIR / 'install.html'
@@ -1683,6 +1746,7 @@ def serve_install():
 
 
 @static_files_bp.route('/admin')
+# @uxid routes/static_files::serve_admin
 def serve_admin():
     """Serve the OpenUI admin dashboard"""
     admin_path = APP_ROOT / 'src' / 'admin.html'

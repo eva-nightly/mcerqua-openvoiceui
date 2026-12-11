@@ -28,6 +28,7 @@ _DEFAULT_PROFILE = "default"
 from services.paths import ACTIVE_PROFILE_FILE as _ACTIVE_PROFILE_FILE
 
 
+# @uxid routes/profiles::_load_active_profile_id
 def _load_active_profile_id() -> str:
     """Read persisted active profile from disk, fall back to default."""
     try:
@@ -40,6 +41,7 @@ def _load_active_profile_id() -> str:
     return _DEFAULT_PROFILE
 
 
+# @uxid routes/profiles::_save_active_profile_id
 def _save_active_profile_id(profile_id: str) -> None:
     """Persist active profile to disk so it survives service restarts."""
     try:
@@ -52,6 +54,7 @@ def _save_active_profile_id(profile_id: str) -> None:
 _active_profile_id = _load_active_profile_id()
 
 
+# @uxid routes/profiles::speaks_unprompted
 def speaks_unprompted() -> bool:
     """False only when the ACTIVE profile sets conversation.speak_unprompted to false.
 
@@ -72,6 +75,7 @@ def speaks_unprompted() -> bool:
 # ---------------------------------------------------------------------------
 
 @profiles_bp.route("/api/profiles", methods=["GET"])
+# @uxid routes/profiles::list_profiles
 def list_profiles():
     """Return summary list of all profiles plus the active profile id."""
     manager = get_profile_manager()
@@ -86,6 +90,7 @@ def list_profiles():
 # ---------------------------------------------------------------------------
 
 @profiles_bp.route("/api/profiles/active", methods=["GET"])
+# @uxid routes/profiles::get_active_profile
 def get_active_profile():
     """Return the full currently active profile object."""
     manager = get_profile_manager()
@@ -100,6 +105,7 @@ def get_active_profile():
 # ---------------------------------------------------------------------------
 
 @profiles_bp.route("/api/profiles/<profile_id>", methods=["GET"])
+# @uxid routes/profiles::get_profile
 def get_profile(profile_id):
     """Return a single profile by id."""
     manager = get_profile_manager()
@@ -114,6 +120,7 @@ def get_profile(profile_id):
 # ---------------------------------------------------------------------------
 
 @profiles_bp.route("/api/profiles", methods=["POST"])
+# @uxid routes/profiles::create_profile
 def create_profile():
     """
     Create a new profile from a JSON body.
@@ -148,6 +155,7 @@ def create_profile():
 # ---------------------------------------------------------------------------
 
 @profiles_bp.route("/api/profiles/activate", methods=["POST"])
+# @uxid routes/profiles::activate_profile
 def activate_profile():
     """
     Activate a profile.
@@ -184,6 +192,7 @@ def activate_profile():
 # ---------------------------------------------------------------------------
 
 @profiles_bp.route("/api/profiles/<profile_id>", methods=["PUT"])
+# @uxid routes/profiles::update_profile
 def update_profile(profile_id):
     """
     Partially update an existing profile.  Only the supplied fields are changed.
@@ -218,6 +227,7 @@ def update_profile(profile_id):
 # ---------------------------------------------------------------------------
 
 @profiles_bp.route("/api/profiles/<profile_id>", methods=["DELETE"])
+# @uxid routes/profiles::delete_profile
 def delete_profile(profile_id):
     """
     Delete a profile.  The default profile ('default') cannot be deleted.

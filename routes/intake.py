@@ -112,6 +112,7 @@ _rate_lock = threading.Lock()
 _rate_hits: dict[str, list[float]] = {}  # key -> [timestamps]
 
 
+# @uxid routes/intake::_rate_check
 def _rate_check(key: str, limit: int) -> bool:
     """Return True if `key` is still under `limit` hits in the current window,
     and records this hit. False means: reject, do not record twice."""
@@ -130,6 +131,7 @@ def _rate_check(key: str, limit: int) -> bool:
 # Token store
 # ---------------------------------------------------------------------------
 
+# @uxid routes/intake::_load_tokens
 def _load_tokens() -> dict:
     if not TOKENS_PATH.exists():
         return {}
@@ -141,6 +143,7 @@ def _load_tokens() -> dict:
         return {}
 
 
+# @uxid routes/intake::_save_tokens
 def _save_tokens(tokens: dict) -> bool:
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     try:
@@ -152,10 +155,12 @@ def _save_tokens(tokens: dict) -> bool:
         return False
 
 
+# @uxid routes/intake::_tenant_id
 def _tenant_id() -> str:
     return (os.getenv('CLIENT_NAME') or os.getenv('JAMBOT_TENANT') or os.getenv('TENANT_NAME') or 'unknown').strip()
 
 
+# @uxid routes/intake::_append_audit
 def _append_audit(record: dict) -> None:
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     try:
@@ -165,6 +170,7 @@ def _append_audit(record: dict) -> None:
         logger.warning('intake: audit append failed: %s', exc)
 
 
+# @uxid routes/intake::_client_ip
 def _client_ip() -> str:
     # X-Forwarded-For is set by our own nginx layer; trust the first hop only.
     xff = request.headers.get('X-Forwarded-For', '')
@@ -181,6 +187,7 @@ def _client_ip() -> str:
 # ---------------------------------------------------------------------------
 
 @intake_bp.route('/api/intake/mint', methods=['POST'])
+# @uxid routes/intake::mint_intake_token
 def mint_intake_token():
     body = request.get_json(silent=True) or {}
 
@@ -235,6 +242,7 @@ def mint_intake_token():
 # Validation shared by GET (render form) and POST (accept upload)
 # ---------------------------------------------------------------------------
 
+# @uxid routes/intake::_validate_token
 def _validate_token(token: str) -> tuple[dict | None, str | None]:
     """Returns (record, None) if usable, or (None, reason) if not.
     `reason` is for logs/audit only — never rendered to the client verbatim."""
@@ -316,6 +324,7 @@ document.getElementById('f').addEventListener('submit', async function(e) {{
 
 
 @intake_bp.route('/u/<token>', methods=['GET'])
+# @uxid routes/intake::intake_form
 def intake_form(token: str):
     record, reason = _validate_token(token)
     if record is None:
@@ -341,12 +350,14 @@ def intake_form(token: str):
     return Response(_FORM_PAGE.format(label_html=label_html), status=200, mimetype='text/html')
 
 
+# @uxid routes/intake::_escape
 def _escape(s: str) -> str:
     return (s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
              .replace('"', '&quot;').replace("'", '&#39;'))
 
 
 @intake_bp.route('/u/<token>', methods=['POST'])
+# @uxid routes/intake::intake_upload
 def intake_upload(token: str):
     ip = _client_ip()
 

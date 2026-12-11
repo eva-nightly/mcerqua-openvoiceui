@@ -80,6 +80,7 @@ _CANVAS_PATTERN = re.compile(r'\{canvas:(\w+),url:([^}]+)\}')
 _HTML_BLOCK_PATTERN = re.compile(r'```html[\s\S]*?```', re.IGNORECASE)
 
 
+# @uxid routes/elevenlabs_hybrid::_extract_canvas_commands
 def _extract_canvas_commands(text: str) -> list:
     """
     Parse {canvas:action,url:path} markers from OpenClaw response text.
@@ -95,6 +96,7 @@ def _extract_canvas_commands(text: str) -> list:
     return commands
 
 
+# @uxid routes/elevenlabs_hybrid::_strip_canvas_markers
 def _strip_canvas_markers(text: str) -> str:
     """
     Remove {canvas:...} markers and raw ```html``` blocks from spoken text
@@ -105,6 +107,7 @@ def _strip_canvas_markers(text: str) -> str:
     return text.strip()
 
 
+# @uxid routes/elevenlabs_hybrid::_queue_canvas_commands
 def _queue_canvas_commands(commands: list) -> None:
     """Append extracted canvas commands to the pending queue (thread-safe)."""
     if not commands:
@@ -119,6 +122,7 @@ def _queue_canvas_commands(commands: list) -> None:
 # ---------------------------------------------------------------------------
 
 @elevenlabs_hybrid_bp.route('/api/elevenlabs-llm', methods=['POST'])
+# @uxid routes/elevenlabs_hybrid::elevenlabs_custom_llm
 def elevenlabs_custom_llm():
     """
     Bridge ElevenLabs voice to OpenClaw brain.
@@ -247,6 +251,7 @@ def elevenlabs_custom_llm():
 # ---------------------------------------------------------------------------
 
 @elevenlabs_hybrid_bp.route('/api/canvas-pending', methods=['GET'])
+# @uxid routes/elevenlabs_hybrid::canvas_pending
 def canvas_pending():
     """
     Return and clear the pending canvas command queue.
@@ -271,6 +276,7 @@ def canvas_pending():
 # Helpers
 # ---------------------------------------------------------------------------
 
+# @uxid routes/elevenlabs_hybrid::_sse_delta
 def _sse_delta(text: str) -> str:
     """Format a text chunk as an OpenAI-compatible SSE delta event."""
     payload = json.dumps({
@@ -285,6 +291,7 @@ def _sse_delta(text: str) -> str:
     return f'data: {payload}\n\n'
 
 
+# @uxid routes/elevenlabs_hybrid::_openai_sync_response
 def _openai_sync_response(text: str):
     """
     Return a non-streaming OpenAI-compatible response.
@@ -301,6 +308,7 @@ def _openai_sync_response(text: str):
     })
 
 
+# @uxid routes/elevenlabs_hybrid::_openai_error_response
 def _openai_error_response(message: str):
     """Return an OpenAI-compatible error body."""
     return jsonify({'error': {'message': message, 'type': 'invalid_request_error'}})

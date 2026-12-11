@@ -34,6 +34,7 @@ _WORKSPACE_ANCHOR = str(_RUNTIME_DIR / 'workspace')
 from services.safe_open import Anchored, UnsafePath  # noqa: E402  no-follow I/O (agent-writable dirs)
 
 
+# @uxid routes/transcripts::_int_arg
 def _int_arg(name: str, default: int, cap: int) -> int:
     """Parse an int query param, falling back to default on garbage (no 500s)."""
     try:
@@ -42,6 +43,7 @@ def _int_arg(name: str, default: int, cap: int) -> int:
         return default
 
 
+# @uxid routes/transcripts::_slug
 def _slug(title: str) -> str:
     """Turn a title into a safe filename slug."""
     s = title.strip().lower()
@@ -52,6 +54,7 @@ def _slug(title: str) -> str:
 
 
 @transcripts_bp.route('/api/transcripts/save', methods=['POST'])
+# @uxid routes/transcripts::save_transcript
 def save_transcript():
     data = request.get_json(force=True, silent=True) or {}
     title = (data.get('title') or 'Untitled').strip()
@@ -94,6 +97,7 @@ def save_transcript():
 
 
 @transcripts_bp.route('/api/transcripts', methods=['GET'])
+# @uxid routes/transcripts::list_transcripts
 def list_transcripts():
     entries = []
     if not os.path.isdir(TRANSCRIPTS_DIR):
@@ -128,6 +132,7 @@ def list_transcripts():
 
 
 @transcripts_bp.route('/api/history', methods=['GET'])
+# @uxid routes/transcripts::conversation_history
 def conversation_history():
     """Return real conversation turns from this client's transcripts directory.
 
@@ -190,6 +195,7 @@ def conversation_history():
     return jsonify({'turns': turns, 'total': len(turns), 'days': days})
 
 
+# @uxid routes/transcripts::_parse_sms_file
 def _parse_sms_file(text: str) -> dict:
     """Parse one SMS ledger markdown file into a dict.
 
@@ -240,6 +246,7 @@ def _parse_sms_file(text: str) -> dict:
 
 
 @transcripts_bp.route('/api/sms-history', methods=['GET'])
+# @uxid routes/transcripts::sms_history
 def sms_history():
     """Return this client's SMS messages (to and from the agent).
 
@@ -307,6 +314,7 @@ def sms_history():
 
 
 @transcripts_bp.route('/api/transcripts/<date_dir>/<filename>', methods=['GET'])
+# @uxid routes/transcripts::get_transcript
 def get_transcript(date_dir, filename):
     # Resolve and verify path stays within TRANSCRIPTS_DIR
     base = Path(TRANSCRIPTS_DIR).resolve()
@@ -327,6 +335,7 @@ def get_transcript(date_dir, filename):
 
 import logging as _transcript_logger
 
+# @uxid routes/transcripts::save_conversation_turn
 def save_conversation_turn(
     user_msg: str,
     ai_response: str,

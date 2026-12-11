@@ -35,14 +35,17 @@ ALLOWED_IMAGE_EXTS = {'.jpg', '.jpeg', '.png', '.heic', '.heif', '.webp', '.gif'
 # every album file is reached by a no-follow walk from the uploads MOUNT POINT
 # (ALBUMS_DIR.parent), so an `albums -> /app/runtime` or `<id> -> /anywhere`
 # symlink is refused, never followed (review 2 of PR #597, H-B / H-C).
+# @uxid routes/albums::_album
 def _album(rel: str = '') -> Anchored:
     return Anchored(ALBUMS_DIR.parent, f'{ALBUMS_DIR.name}/{rel}' if rel else ALBUMS_DIR.name)
 
 
+# @uxid routes/albums::_ensure_albums_dir
 def _ensure_albums_dir():
     _album().mkdir(parents=True, exist_ok=True)
 
 
+# @uxid routes/albums::_load_index
 def _load_index() -> list:
     try:
         _ensure_albums_dir()
@@ -51,12 +54,14 @@ def _load_index() -> list:
         return []
 
 
+# @uxid routes/albums::_save_index
 def _save_index(index: list) -> None:
     _ensure_albums_dir()
     idx = _album('index.json')
     idx.atomic_write_text(json.dumps(index, indent=2, ensure_ascii=False), mode=0o666)
 
 
+# @uxid routes/albums::_load_album
 def _load_album(album_id: str) -> dict | None:
     try:
         return json.loads(_album(f'{album_id}/album.json').read_text(max_bytes=16 * 1024 * 1024))
@@ -64,12 +69,14 @@ def _load_album(album_id: str) -> dict | None:
         return None
 
 
+# @uxid routes/albums::_save_album
 def _save_album(album_id: str, data: dict) -> None:
     _album(album_id).mkdir(parents=True, exist_ok=True)
     _album(f'{album_id}/album.json').atomic_write_text(
         json.dumps(data, indent=2, ensure_ascii=False), mode=0o666)
 
 
+# @uxid routes/albums::_update_index_entry
 def _update_index_entry(album_id: str, data: dict) -> None:
     """Sync album summary fields into the flat index."""
     index = _load_index()
@@ -96,6 +103,7 @@ def _update_index_entry(album_id: str, data: dict) -> None:
 # ---------------------------------------------------------------------------
 
 @albums_bp.route('/api/albums', methods=['GET'])
+# @uxid routes/albums::list_albums
 def list_albums():
     """Return all albums, newest first."""
     index = _load_index()
@@ -104,6 +112,7 @@ def list_albums():
 
 
 @albums_bp.route('/api/albums', methods=['POST'])
+# @uxid routes/albums::create_album
 def create_album():
     """Create a new album. Body: {name, description?}"""
     body = request.get_json(silent=True) or {}
@@ -128,6 +137,7 @@ def create_album():
 
 
 @albums_bp.route('/api/albums/<album_id>', methods=['GET'])
+# @uxid routes/albums::get_album
 def get_album(album_id: str):
     """Return album detail including all photos."""
     data = _load_album(album_id)
@@ -137,6 +147,7 @@ def get_album(album_id: str):
 
 
 @albums_bp.route('/api/albums/<album_id>', methods=['PUT'])
+# @uxid routes/albums::update_album
 def update_album(album_id: str):
     """Update album name/description."""
     data = _load_album(album_id)
@@ -154,6 +165,7 @@ def update_album(album_id: str):
 
 
 @albums_bp.route('/api/albums/<album_id>/photos', methods=['POST'])
+# @uxid routes/albums::upload_photo
 def upload_photo(album_id: str):
     """Upload a photo to an album.
 
@@ -243,6 +255,7 @@ def upload_photo(album_id: str):
 
 
 @albums_bp.route('/api/albums/<album_id>/photos/<photo_id>', methods=['GET'])
+# @uxid routes/albums::get_photo
 def get_photo(album_id: str, photo_id: str):
     """Get single photo metadata."""
     data = _load_album(album_id)
@@ -256,6 +269,7 @@ def get_photo(album_id: str, photo_id: str):
 
 # Serve album photos directly (albums are subdirs of uploads)
 @albums_bp.route('/uploads/albums/<album_id>/<filename>')
+# @uxid routes/albums::serve_album_photo
 def serve_album_photo(album_id: str, filename: str):
     """Serve photo files from album directories.
 
