@@ -53,6 +53,7 @@ _PLATFORM_PORT = 6350
 _PLATFORM_TIMEOUT_S = 3.0
 
 
+# @uxid routes/hub_connectors::_fail
 def _fail(status: int, code: str, message: str, **extra: Any):
     payload = {'error': message, 'code': code}
     payload.update(extra)
@@ -60,6 +61,7 @@ def _fail(status: int, code: str, message: str, **extra: Any):
 
 
 @hub_connectors_bp.after_request
+# @uxid routes/hub_connectors::_no_store
 def _no_store(resp):
     resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     resp.headers['Pragma'] = 'no-cache'
@@ -67,11 +69,13 @@ def _no_store(resp):
     return resp
 
 
+# @uxid routes/hub_connectors::_auth_enabled
 def _auth_enabled() -> bool:
     return bool(current_app.config.get('CLERK_AUTH_ENABLED')) or \
         os.getenv('CANVAS_REQUIRE_AUTH', '').strip().lower() == 'true'
 
 
+# @uxid routes/hub_connectors::_has_tenant_param
 def _has_tenant_param() -> bool:
     """True if the caller tried to pass a tenant anywhere in the request."""
     if any(k.lower() == 'tenant' for k in request.args.keys()):
@@ -87,6 +91,7 @@ def _has_tenant_param() -> bool:
     return False
 
 
+# @uxid routes/hub_connectors::_authenticate_caller
 def _authenticate_caller():
     """Return (role, principal, error_response).
 
@@ -123,6 +128,7 @@ def _authenticate_caller():
     return 'owner', f'clerk:{uid}', None
 
 
+# @uxid routes/hub_connectors::_resolve_tenant
 def _resolve_tenant() -> str | None:
     """Resolve bound tenant strictly from server-side identity, never request params."""
     resolver = current_app.config.get('HUB_CONNECTOR_TENANT_RESOLVER')
@@ -135,6 +141,7 @@ def _resolve_tenant() -> str | None:
 
 
 @hub_connectors_bp.before_request
+# @uxid routes/hub_connectors::_gate
 def _gate():
     role, principal, err = _authenticate_caller()
     if err is not None:
@@ -157,12 +164,14 @@ def _gate():
     return None
 
 
+# @uxid routes/hub_connectors::_invite_address
 def _invite_address() -> str | None:
     """Read invite email strictly from env; unset -> None (never a literal default)."""
     val = (os.getenv('HUB_CONNECTOR_INVITE_EMAIL') or '').strip()
     return val or None
 
 
+# @uxid routes/hub_connectors::_safe_https_url
 def _safe_https_url(raw: str | None) -> str | None:
     if not raw or not isinstance(raw, str):
         return None
@@ -176,6 +185,7 @@ def _safe_https_url(raw: str | None) -> str | None:
     return val
 
 
+# @uxid routes/hub_connectors::_platform_base
 def _platform_base() -> str | None:
     raw = (os.getenv('BIZ_PLATFORM_API_URL') or '').strip()
     if raw.lower() in ('off', 'none', '0'):
@@ -186,6 +196,7 @@ def _platform_base() -> str | None:
     return f'http://{gw}:{_PLATFORM_PORT}' if gw else None
 
 
+# @uxid routes/hub_connectors::_platform_get
 def _platform_get(base: str, path: str, tenant: str) -> tuple[int, Any]:
     req = urllib.request.Request(
         base + path,
@@ -205,6 +216,7 @@ def _platform_get(base: str, path: str, tenant: str) -> tuple[int, Any]:
         return 0, None
 
 
+# @uxid routes/hub_connectors::_not_connected_google
 def _not_connected_google(cid: str, invite_email: str | None) -> dict[str, Any]:
     return {
         'id': cid,
@@ -214,6 +226,7 @@ def _not_connected_google(cid: str, invite_email: str | None) -> dict[str, Any]:
     }
 
 
+# @uxid routes/hub_connectors::_state_google_ads
 def _state_google_ads(tenant: str, invite_email: str | None) -> dict[str, Any]:
     base = _platform_base()
     if not base:
@@ -272,6 +285,7 @@ def _state_google_ads(tenant: str, invite_email: str | None) -> dict[str, Any]:
     return entry
 
 
+# @uxid routes/hub_connectors::_state_google_business
 def _state_google_business(tenant: str, invite_email: str | None) -> dict[str, Any]:
     base = _platform_base()
     if not base:
@@ -327,6 +341,7 @@ def _state_google_business(tenant: str, invite_email: str | None) -> dict[str, A
     return entry
 
 
+# @uxid routes/hub_connectors::_state_ga4_gsc
 def _state_ga4_gsc(tenant: str, invite_email: str | None) -> dict[str, Any]:
     base = _platform_base()
     if not base:
@@ -375,6 +390,7 @@ def _state_ga4_gsc(tenant: str, invite_email: str | None) -> dict[str, Any]:
     return entry
 
 
+# @uxid routes/hub_connectors::_state_social
 def _state_social(tenant: str) -> dict[str, Any]:
     """Postiz/social connector state: STRICTLY fail-closed on missing/malformed owner map."""
     map_path = current_app.config.get('POSTIZ_OWNER_MAP') or os.getenv('POSTIZ_OWNER_MAP') or None
@@ -446,6 +462,7 @@ def _state_social(tenant: str) -> dict[str, Any]:
     }
 
 
+# @uxid routes/hub_connectors::_connector_state
 def _connector_state(cid: str, tenant: str, invite_email: str | None) -> dict[str, Any]:
     providers = current_app.config.get('HUB_CONNECTOR_PROVIDERS')
     if isinstance(providers, dict) and callable(providers.get(cid)):
@@ -468,6 +485,7 @@ def _connector_state(cid: str, tenant: str, invite_email: str | None) -> dict[st
 
 @hub_connectors_bp.get('/connect/v1/connectors')
 @hub_connectors_bp.get('/api/connect/v1/connectors')
+# @uxid routes/hub_connectors::list_connectors
 def list_connectors():
     tenant = g.hub_connector_tenant
     invite_email = _invite_address()
@@ -480,6 +498,7 @@ def list_connectors():
 
 @hub_connectors_bp.get('/connect/v1/connectors/<connector_id>')
 @hub_connectors_bp.get('/api/connect/v1/connectors/<connector_id>')
+# @uxid routes/hub_connectors::get_connector
 def get_connector(connector_id: str):
     if not _CONNECTOR_RE.fullmatch(connector_id or '') or connector_id not in CONNECTOR_IDS:
         return _fail(404, 'unknown_connector', 'Unknown connector id')
@@ -493,6 +512,7 @@ def get_connector(connector_id: str):
 
 @hub_connectors_bp.post('/connect/v1/connectors/<connector_id>/invite-sent')
 @hub_connectors_bp.post('/api/connect/v1/connectors/<connector_id>/invite-sent')
+# @uxid routes/hub_connectors::invite_sent
 def invite_sent(connector_id: str):
     if g.hub_connector_role not in ('owner', 'local'):
         return _fail(403, 'owner_only', 'Only the business owner can report an invite sent')

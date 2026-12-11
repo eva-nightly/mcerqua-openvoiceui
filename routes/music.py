@@ -65,6 +65,7 @@ current_music_state = {
 # Reservation helpers
 # ---------------------------------------------------------------------------
 
+# @uxid routes/music::reserve_track
 def reserve_track(track):
     """Reserve a track the agent has announced; expires after 30 s."""
     with _music_state_lock:
@@ -76,6 +77,7 @@ def reserve_track(track):
     return rid
 
 
+# @uxid routes/music::get_reserved_track
 def get_reserved_track():
     """Return the reserved track if still valid (30-second window)."""
     with _music_state_lock:
@@ -91,6 +93,7 @@ def get_reserved_track():
         return current_music_state["reserved_track"]
 
 
+# @uxid routes/music::clear_reservation
 def clear_reservation():
     """Clear the active reservation (called when frontend confirms playback)."""
     with _music_state_lock:
@@ -113,6 +116,7 @@ SHUFFLE_BAG_PATH = DB_PATH.parent / "music-shuffle-bags.json"
 _shuffle_lock = threading.Lock()
 
 
+# @uxid routes/music::_load_shuffle_bags
 def _load_shuffle_bags():
     try:
         data = json.loads(SHUFFLE_BAG_PATH.read_text())
@@ -121,6 +125,7 @@ def _load_shuffle_bags():
         return {}
 
 
+# @uxid routes/music::_save_shuffle_bags
 def _save_shuffle_bags(bags):
     try:
         SHUFFLE_BAG_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -131,6 +136,7 @@ def _save_shuffle_bags(bags):
         print(f"🎵 Shuffle bag not saved: {e}")
 
 
+# @uxid routes/music::shuffle_pick
 def shuffle_pick(playlist, music_files, exclude_name=None, consume=True):
     """Pick the next track from the playlist's shuffle bag.
 
@@ -157,6 +163,7 @@ def shuffle_pick(playlist, music_files, exclude_name=None, consume=True):
     return selected
 
 
+# @uxid routes/music::shuffle_mark_played
 def shuffle_mark_played(playlist, track):
     """Count a track asked for by name as played in the current cycle."""
     if not track:
@@ -172,6 +179,7 @@ def shuffle_mark_played(playlist, track):
 # Metadata helpers
 # ---------------------------------------------------------------------------
 
+# @uxid routes/music::load_music_metadata
 def load_music_metadata():
     """Load library playlist metadata from JSON file."""
     metadata_file = MUSIC_DIR / "music_metadata.json"
@@ -184,6 +192,7 @@ def load_music_metadata():
     return {}
 
 
+# @uxid routes/music::load_generated_music_metadata
 def load_generated_music_metadata():
     """Load AI-generated playlist metadata from JSON file."""
     metadata_file = GENERATED_MUSIC_DIR / "generated_metadata.json"
@@ -196,6 +205,7 @@ def load_generated_music_metadata():
     return {}
 
 
+# @uxid routes/music::save_music_metadata
 def save_music_metadata(metadata):
     """Persist library playlist metadata (atomic write — safe against mid-write crashes)."""
     # random O_EXCL temp + rename in a no-follow-pinned dir (music/ is agent-writable;
@@ -203,12 +213,14 @@ def save_music_metadata(metadata):
     Anchored(MUSIC_DIR, "music_metadata.json").atomic_write_text(json.dumps(metadata, indent=2))
 
 
+# @uxid routes/music::save_generated_music_metadata
 def save_generated_music_metadata(metadata):
     """Persist AI-generated playlist metadata (atomic write — safe against mid-write crashes)."""
     Anchored(GENERATED_MUSIC_DIR, "generated_metadata.json").atomic_write_text(
         json.dumps(metadata, indent=2))
 
 
+# @uxid routes/music::load_playlist_order
 def load_playlist_order(playlist):
     """Load saved track order for the given playlist (list of filenames)."""
     music_dir = GENERATED_MUSIC_DIR if playlist == "generated" else MUSIC_DIR
@@ -222,12 +234,14 @@ def load_playlist_order(playlist):
     return []
 
 
+# @uxid routes/music::save_playlist_order
 def save_playlist_order(playlist, order):
     """Persist track order for the given playlist (atomic write)."""
     music_dir = GENERATED_MUSIC_DIR if playlist == "generated" else MUSIC_DIR
     Anchored(music_dir, "order.json").atomic_write_text(json.dumps(order, indent=2))
 
 
+# @uxid routes/music::get_music_files
 def get_music_files(playlist="library"):
     """
     Return list of track dicts for the given playlist.
@@ -301,6 +315,7 @@ def get_music_files(playlist="library"):
     return files
 
 
+# @uxid routes/music::get_latest_generated_track
 def get_latest_generated_track():
     """Return the most-recently-generated track dict (by file mtime), or None.
 
@@ -332,6 +347,7 @@ def get_latest_generated_track():
     }
 
 
+# @uxid routes/music::_build_dj_hints
 def _build_dj_hints(track):
     """Build a DJ hints string from track metadata."""
     title = track.get("title", track["name"])
@@ -369,6 +385,7 @@ _AUDIO_MIME_TYPES = {
 }
 
 
+# @uxid routes/music::_download_name_for
 def _download_name_for(music_dir, music_path, metadata_loader):
     """Build a friendly download filename from track metadata title, else the stem."""
     try:
@@ -383,6 +400,7 @@ def _download_name_for(music_dir, music_path, metadata_loader):
 
 
 @music_bp.route("/music/<filename>")
+# @uxid routes/music::serve_music_file
 def serve_music_file(filename):
     """Serve library music files. ?download=1 forces a save-to-disk download."""
     music_path = _safe_path(MUSIC_DIR, filename)
@@ -402,6 +420,7 @@ def serve_music_file(filename):
 
 
 @music_bp.route("/generated_music/<filename>")
+# @uxid routes/music::serve_generated_music_file
 def serve_generated_music_file(filename):
     """Serve AI-generated music files. ?download=1 forces a save-to-disk download."""
     music_path = _safe_path(GENERATED_MUSIC_DIR, filename)
@@ -428,6 +447,7 @@ _GENERATED_SUBDIR_MIME_TYPES = {**_AUDIO_MIME_TYPES, ".mp4": "video/mp4"}
 
 
 @music_bp.route("/generated_music/<subdir>/<filename>")
+# @uxid routes/music::serve_generated_subdir_file
 def serve_generated_subdir_file(subdir, filename):
     """Serve a generated sound effect, WAV conversion or music video. ?download=1 saves it."""
     if subdir not in _GENERATED_SUBDIRS:
@@ -446,6 +466,7 @@ def serve_generated_subdir_file(subdir, filename):
 
 
 @music_bp.route("/api/music", methods=["GET"])
+# @uxid routes/music::handle_music
 def handle_music():
     """
     All-in-one music endpoint.
@@ -832,6 +853,7 @@ def handle_music():
 
 
 @music_bp.route("/api/music/transition", methods=["POST", "GET"])
+# @uxid routes/music::handle_dj_transition
 def handle_dj_transition():
     """
     DJ transition endpoint.
@@ -882,6 +904,7 @@ def handle_dj_transition():
 
 
 @music_bp.route("/api/music/upload", methods=["POST"])
+# @uxid routes/music::upload_music
 def upload_music():
     """Upload a music file to the library playlist."""
     if "file" not in request.files:
@@ -918,6 +941,7 @@ def upload_music():
 # ---------------------------------------------------------------------------
 
 @music_bp.route("/api/music/playlists", methods=["GET"])
+# @uxid routes/music::list_playlists
 def list_playlists():
     """List all available playlists with track counts and total sizes."""
     playlists = []
@@ -943,6 +967,7 @@ def list_playlists():
 
 
 @music_bp.route("/api/music/track/<playlist>/<filename>", methods=["DELETE"])
+# @uxid routes/music::delete_track
 def delete_track(playlist, filename):
     """Delete a track from a playlist."""
     if playlist == "generated":
@@ -996,6 +1021,7 @@ def delete_track(playlist, filename):
 
 
 @music_bp.route("/api/music/playlist/<playlist>/order", methods=["GET", "POST"])
+# @uxid routes/music::playlist_order
 def playlist_order(playlist):
     """
     GET : Return the saved track order for the playlist (list of filenames).
@@ -1017,6 +1043,7 @@ def playlist_order(playlist):
 
 
 @music_bp.route("/api/music/track/<playlist>/<filename>/metadata", methods=["PUT"])
+# @uxid routes/music::update_track_metadata
 def update_track_metadata(playlist, filename):
     """Update metadata for a track (title, artist, description, etc.)."""
     if playlist == "generated":
@@ -1071,6 +1098,7 @@ _BC_PROPS_RE = re.compile(
 _BC_KIND_MAP = {"a": "album", "t": "track", "album": "album", "track": "track"}
 
 
+# @uxid routes/music::_fetch_bc_page
 def _fetch_bc_page(url):
     req = urllib.request.Request(url, headers={
         "User-Agent": "Mozilla/5.0 (OpenVoiceUI music-resolver/1.0)",
@@ -1082,6 +1110,7 @@ def _fetch_bc_page(url):
         return None
 
 
+# @uxid routes/music::_parse_meta
 def _parse_meta(page):
     out = {}
     for k, v in _META_RE.findall(page):
@@ -1089,6 +1118,7 @@ def _parse_meta(page):
     return out
 
 
+# @uxid routes/music::_parse_bc_props
 def _parse_bc_props(page):
     m = _BC_PROPS_RE.search(page)
     if not m:
@@ -1099,6 +1129,7 @@ def _parse_bc_props(page):
         return None
 
 
+# @uxid routes/music::_bc_embed
 def _bc_embed(item_id, kind):
     kind_key = _BC_KIND_MAP.get(kind, "track")
     embed_url = (
@@ -1114,6 +1145,7 @@ def _bc_embed(item_id, kind):
 
 
 @music_bp.route("/api/music/bandcamp/resolve", methods=["GET"])
+# @uxid routes/music::bandcamp_resolve
 def bandcamp_resolve():
     """Resolve metadata for a known Bandcamp album/track URL."""
     url = request.args.get("url", "").strip()
@@ -1149,6 +1181,7 @@ def bandcamp_resolve():
 
 
 @music_bp.route("/api/music/soundcloud/resolve", methods=["GET"])
+# @uxid routes/music::soundcloud_resolve
 def soundcloud_resolve():
     """Resolve metadata for a SoundCloud track URL via public oEmbed endpoint."""
     url = request.args.get("url", "").strip()

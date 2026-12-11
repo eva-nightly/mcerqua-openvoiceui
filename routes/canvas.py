@@ -141,6 +141,7 @@ _SYNC_THROTTLE_SECONDS: int = 60  # auto-sync at most once per minute
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+# @uxid routes/canvas::_notify_brain
 def _notify_brain(event_type: str, **data) -> None:
     """Append a canvas event to the Brain event log (non-critical)."""
     try:
@@ -163,6 +164,7 @@ _PAGE_ICON_RE = re.compile(
     re.IGNORECASE,
 )
 
+# @uxid routes/canvas::extract_page_icon
 def extract_page_icon(html_content: str) -> str | None:
     """Extract icon type from <meta name="page-icon" content="..."> in page HTML.
 
@@ -173,6 +175,7 @@ def extract_page_icon(html_content: str) -> str | None:
     return m.group(1).strip() if m else None
 
 
+# @uxid routes/canvas::extract_page_icon_from_file
 def extract_page_icon_from_file(filepath: Path) -> str | None:
     """Read a canvas page HTML file and extract its icon meta tag."""
     try:
@@ -187,6 +190,7 @@ def extract_page_icon_from_file(filepath: Path) -> str | None:
 # Canvas context helpers (imported by server.py conversation handler)
 # ---------------------------------------------------------------------------
 
+# @uxid routes/canvas::update_canvas_context
 def update_canvas_context(page_path: str, title: str = None, content_summary: str = None) -> None:
     """Update the current canvas context (called by frontend)."""
     global canvas_context
@@ -212,6 +216,7 @@ def update_canvas_context(page_path: str, title: str = None, content_summary: st
         pass
 
 
+# @uxid routes/canvas::extract_canvas_page_content
 def extract_canvas_page_content(page_path: str, max_chars: int = 1000) -> str:
     """Extract readable text content from a canvas HTML page."""
     try:
@@ -232,6 +237,7 @@ def extract_canvas_page_content(page_path: str, max_chars: int = 1000) -> str:
         return ''
 
 
+# @uxid routes/canvas::get_canvas_context
 def get_canvas_context() -> str:
     """Return canvas context string for the agent's system prompt with full page catalog."""
     manifest = load_canvas_manifest()
@@ -302,6 +308,7 @@ def get_canvas_context() -> str:
     return '\n'.join(parts)
 
 
+# @uxid routes/canvas::get_current_canvas_page_for_worker
 def get_current_canvas_page_for_worker() -> str | None:
     """Return current canvas page filename for workers to update."""
     if canvas_context.get('current_page'):
@@ -321,6 +328,7 @@ import copy
 _manifest_lock = threading.Lock()
 
 
+# @uxid routes/canvas::load_canvas_manifest
 def load_canvas_manifest() -> dict:
     """Load manifest with mtime-based caching.
 
@@ -352,6 +360,7 @@ def load_canvas_manifest() -> dict:
     }
 
 
+# @uxid routes/canvas::save_canvas_manifest
 def save_canvas_manifest(manifest: dict) -> bool:
     """Save manifest directly (Docker bind-mounted files don't support atomic rename).
 
@@ -372,6 +381,7 @@ def save_canvas_manifest(manifest: dict) -> bool:
         return False
 
 
+# @uxid routes/canvas::suggest_category
 def suggest_category(title: str, content: str = '') -> str:
     """Suggest category based on title and content keywords.
 
@@ -393,6 +403,7 @@ def suggest_category(title: str, content: str = '') -> str:
     return max(scores, key=scores.get) if scores else 'uncategorized'
 
 
+# @uxid routes/canvas::generate_voice_aliases
 def generate_voice_aliases(title: str) -> list[str]:
     """Generate voice-friendly aliases for a page."""
     aliases = []
@@ -406,6 +417,7 @@ def generate_voice_aliases(title: str) -> list[str]:
     return list(set(aliases))[:5]
 
 
+# @uxid routes/canvas::sync_canvas_manifest
 def sync_canvas_manifest() -> dict:
     """Full sync with pages directory."""
     with _manifest_lock:
@@ -423,6 +435,7 @@ _ICON_GEN_RETRY_COOLDOWN = 6 * 3600  # seconds — backoff after a failed attemp
 _icon_gen_lock = threading.Lock()  # single-flight guard — see _kick_off_pending_icon_generation
 
 
+# @uxid routes/canvas::_kick_off_pending_icon_generation
 def _kick_off_pending_icon_generation(manifest: dict) -> None:
     """Fire-and-forget: spawn a background thread to generate icons for any
     page still missing one. Must never run inline here — this function is
@@ -464,6 +477,7 @@ def _kick_off_pending_icon_generation(manifest: dict) -> None:
     threading.Thread(target=_generate_pending_icons, args=(pending,), daemon=True).start()
 
 
+# @uxid routes/canvas::_generate_pending_icons
 def _generate_pending_icons(page_ids) -> None:
     """Background-thread worker — see _kick_off_pending_icon_generation()."""
     try:
@@ -472,6 +486,7 @@ def _generate_pending_icons(page_ids) -> None:
         _icon_gen_lock.release()
 
 
+# @uxid routes/canvas::_generate_pending_icons_inner
 def _generate_pending_icons_inner(page_ids) -> None:
     from routes.icons import generate_icon_image, IconGenerationError
     logger = logging.getLogger(__name__)
@@ -489,6 +504,7 @@ def _generate_pending_icons_inner(page_ids) -> None:
                 category = page_data.get('category', 'uncategorized')
                 description = page_data.get('description', '')
 
+            # @uxid routes/canvas::_generate_pending_icons_inner.prompt
             prompt = f'A {category} icon for: {title}.' + (f' {description}' if description else '')
             try:
                 result = generate_icon_image(prompt, name=f'{page_id}-icon')
@@ -520,6 +536,7 @@ def _generate_pending_icons_inner(page_ids) -> None:
             logger.warning(f'Auto icon-gen error for {page_id}: {e}')
 
 
+# @uxid routes/canvas::_normalize_manifest_page_keys
 def _normalize_manifest_page_keys(manifest: dict) -> list[str]:
     """Fold manifest page entries keyed '<id>.html' into '<id>' (#477 defect 3).
 
@@ -569,6 +586,7 @@ def _normalize_manifest_page_keys(manifest: dict) -> list[str]:
     return fixed
 
 
+# @uxid routes/canvas::_sync_canvas_manifest_locked
 def _sync_canvas_manifest_locked() -> dict:
     """Inner implementation — caller must hold _manifest_lock."""
     global _last_sync_time
@@ -701,6 +719,7 @@ def _sync_canvas_manifest_locked() -> dict:
     return manifest
 
 
+# @uxid routes/canvas::_write_page_replacing
 def _write_page_replacing(filepath: Path, html_content: str) -> None:
     """Write a canvas page by temp-file + rename instead of overwriting in place.
 
@@ -725,6 +744,7 @@ def _write_page_replacing(filepath: Path, html_content: str) -> None:
     Anchored(filepath.parent, filepath.name).atomic_write_text(html_content, mode=0o666)
 
 
+# @uxid routes/canvas::add_page_to_manifest
 def add_page_to_manifest(filename: str, title: str, description: str = '', content: str = '') -> dict:
     """Add or update a page in the manifest (called after page creation/update).
     When updating an existing page, all user-customised fields are preserved —
@@ -734,6 +754,7 @@ def add_page_to_manifest(filename: str, title: str, description: str = '', conte
         return _add_page_to_manifest_locked(filename, title, description, content)
 
 
+# @uxid routes/canvas::_add_page_to_manifest_locked
 def _add_page_to_manifest_locked(filename: str, title: str, description: str = '', content: str = '') -> dict:
     """Inner implementation — caller must hold _manifest_lock."""
     manifest = load_canvas_manifest()
@@ -819,6 +840,7 @@ def _add_page_to_manifest_locked(filename: str, title: str, description: str = '
     return manifest['pages'][page_id]
 
 
+# @uxid routes/canvas::_inject_page_into_desktop_state
 def _inject_page_into_desktop_state(manifest: dict, page_id: str) -> None:
     """Inject a newly created page into the desktop's serialised state.
 
@@ -858,6 +880,7 @@ def _inject_page_into_desktop_state(manifest: dict, page_id: str) -> None:
         desktop_entry['description'] = json.dumps(state)
 
 
+# @uxid routes/canvas::track_page_access
 def track_page_access(page_id: str) -> None:
     """Track when a page is accessed (for recently viewed)."""
     with _manifest_lock:
@@ -881,6 +904,7 @@ logger = logging.getLogger(__name__)
 
 
 @canvas_bp.route('/api/canvas/update', methods=['POST'])
+# @uxid routes/canvas::canvas_update
 def canvas_update():
     """
     Canvas Display Proxy — forward display commands to Canvas SSE server.
@@ -924,6 +948,7 @@ def canvas_update():
 
 
 @canvas_bp.route('/api/canvas/show', methods=['POST'])
+# @uxid routes/canvas::canvas_show_page
 def canvas_show_page():
     """
     Quick helper to show a page on canvas.
@@ -943,6 +968,7 @@ def canvas_show_page():
 
 
 @canvas_bp.route('/canvas-proxy')
+# @uxid routes/canvas::canvas_proxy
 def canvas_proxy():
     """Proxy Canvas live.html to serve over HTTPS; rewrites SSE/session URLs."""
     try:
@@ -960,6 +986,7 @@ def canvas_proxy():
 
 
 @canvas_bp.route('/canvas-sse/<path:path>')
+# @uxid routes/canvas::canvas_sse_proxy
 def canvas_sse_proxy(path):
     """Proxy SSE events from Canvas server."""
     try:
@@ -984,6 +1011,7 @@ def canvas_sse_proxy(path):
         return jsonify({'error': 'Canvas SSE not available'}), 503
 
 
+# @uxid routes/canvas::_safe_canvas_path
 def _safe_canvas_path(base: str, user_path: str) -> Path | None:
     """Resolve user_path inside base, rejecting path traversal."""
     try:
@@ -1010,6 +1038,7 @@ _public_asset_cache = {'sig': None, 'refs': frozenset(), 'uploads': frozenset(),
 _public_asset_lock = threading.Lock()
 
 
+# @uxid routes/canvas::_resolve_upload_ref
 def _resolve_upload_ref(token, base_dir):
     """UPLOADS_DIR-relative path a reference points at, or None if it is not under /uploads/.
 
@@ -1035,6 +1064,7 @@ def _resolve_upload_ref(token, base_dir):
     return rel
 
 
+# @uxid routes/canvas::_resolve_asset_ref
 def _resolve_asset_ref(token, base_dir):
     """Canvas-pages-relative path a reference points at, or None if it is not under /pages/."""
     from urllib.parse import unquote
@@ -1057,6 +1087,7 @@ def _resolve_asset_ref(token, base_dir):
     return rel
 
 
+# @uxid routes/canvas::_public_page_files
 def _public_page_files(manifest):
     """Canvas-pages-relative filenames of pages served WITHOUT a session (is_public pages + OS pages).
 
@@ -1074,6 +1105,7 @@ def _public_page_files(manifest):
     return sorted(names)
 
 
+# @uxid routes/canvas::_public_asset_refs
 def _public_asset_refs():
     """Set of canvas-pages-relative asset paths referenced by a page that is served without a session.
 
@@ -1132,6 +1164,7 @@ def _public_asset_refs():
     return frozen
 
 
+# @uxid routes/canvas::public_upload_refs
 def public_upload_refs():
     """Set of UPLOADS_DIR-relative files that a page served without a session embeds (<img>, <video>, poster,
     og:image ...). routes/static_files.py serves exactly these single files to an anonymous viewer: /uploads/ media
@@ -1147,6 +1180,7 @@ def public_upload_refs():
 _TRAILING_PUNCT_PAGE_RE = re.compile('(.+\\.html)[.,;:!)\\]}>\'"\u2019\u201d\u2026]+')
 
 
+# @uxid routes/canvas::_upload_grant_for_viewer
 def _upload_grant_for_viewer(viewer_id):
     """A grant to START chunked uploads (routes/static_files.py), embedded in a page only when
     the viewer is signed in. A canvas page holds at best one pushed 60 s Clerk token and a page
@@ -1181,6 +1215,7 @@ _ASSET_GRANT_COOKIE = 'ovu_canvas_assets'
 _ASSET_GRANT_RE = re.compile(r'^a1\.([0-9]{1,12})\.([0-9a-f]{16})\.([0-9a-f]{64})$')
 
 
+# @uxid routes/canvas::_asset_grant_ttl_s
 def _asset_grant_ttl_s() -> int:
     try:
         return max(60, int(float(os.getenv('OVU_CANVAS_ASSET_GRANT_TTL_H', '12')) * 3600))
@@ -1188,6 +1223,7 @@ def _asset_grant_ttl_s() -> int:
         return 12 * 3600
 
 
+# @uxid routes/canvas::_mint_asset_grant
 def _mint_asset_grant() -> str:
     """Grant to load /pages/ ASSETS (not pages), minted only for a viewer the page gate verified.
 
@@ -1200,6 +1236,7 @@ def _mint_asset_grant() -> str:
     return f'a1.{exp}.{nonce}.{_chunk_sig("canvas-assets", exp, nonce, _chunk_tenant())}'
 
 
+# @uxid routes/canvas::_asset_grant_ok
 def _asset_grant_ok(token) -> bool:
     """True only for an unexpired grant this instance minted for this tenant. Fails closed."""
     try:
@@ -1217,6 +1254,7 @@ def _asset_grant_ok(token) -> bool:
         return False
 
 
+# @uxid routes/canvas::_platform_page_reserved
 def _platform_page_reserved(name) -> bool:
     """True for a page file name a business-backend pack ships (served only from the image, on the staff origin)."""
     try:
@@ -1228,6 +1266,7 @@ def _platform_page_reserved(name) -> bool:
 
 
 @canvas_bp.route('/pages/<path:path>')
+# @uxid routes/canvas::canvas_pages_proxy
 def canvas_pages_proxy(path):
     """Serve files from Canvas pages directory.
 
@@ -1521,6 +1560,7 @@ def canvas_pages_proxy(path):
 
 
 @canvas_bp.route('/images/<path:path>')
+# @uxid routes/canvas::canvas_images_proxy
 def canvas_images_proxy(path):
     """Serve files from Canvas images directory.
 
@@ -1549,6 +1589,7 @@ WEBSITE_DEV_PORT = int(os.getenv('WEBSITE_DEV_PORT', '15050'))
 
 @canvas_bp.route('/website-dev', methods=['GET', 'POST', 'PUT', 'DELETE'], strict_slashes=False)
 @canvas_bp.route('/website-dev/<path:path>', methods=['GET', 'POST', 'PUT', 'DELETE'])
+# @uxid routes/canvas::website_dev_proxy
 def website_dev_proxy(path=''):
     """Proxy requests to the local website dev server (for HTTPS canvas compatibility)."""
     import re as re_module
@@ -1595,6 +1636,7 @@ def website_dev_proxy(path=''):
 
 @canvas_bp.route('/openclaw-ui/')
 @canvas_bp.route('/openclaw-ui/<path:path>', methods=['GET', 'POST', 'PUT', 'DELETE', 'PATCH'])
+# @uxid routes/canvas::openclaw_ui_proxy
 def openclaw_ui_proxy(path=''):
     """Proxy the OpenClaw Control UI behind Clerk auth.
 
@@ -1634,6 +1676,7 @@ def openclaw_ui_proxy(path=''):
 
 
 @canvas_bp.route('/canvas-session/<path:path>', methods=['GET', 'POST'])
+# @uxid routes/canvas::canvas_session_proxy
 def canvas_session_proxy(path):
     """Proxy Canvas session API requests."""
     _default_session = {
@@ -1662,6 +1705,7 @@ def canvas_session_proxy(path):
 
 
 @canvas_bp.route('/api/canvas/context', methods=['POST'])
+# @uxid routes/canvas::update_canvas_route
 def update_canvas_route():
     """Receive canvas context from frontend — what page is being displayed."""
     data = request.get_json() or {}
@@ -1673,12 +1717,14 @@ def update_canvas_route():
 
 
 @canvas_bp.route('/api/canvas/context', methods=['GET'])
+# @uxid routes/canvas::get_canvas_route
 def get_canvas_route():
     """Get current canvas context."""
     return jsonify(canvas_context)
 
 
 @canvas_bp.route('/api/canvas/manifest', methods=['GET'])
+# @uxid routes/canvas::get_canvas_manifest
 def get_canvas_manifest():
     """Get full canvas manifest with all pages and categories.
 
@@ -1716,6 +1762,7 @@ def get_canvas_manifest():
 
 
 @canvas_bp.route('/api/canvas/manifest/sync', methods=['POST'])
+# @uxid routes/canvas::sync_manifest
 def sync_manifest():
     """Sync manifest with pages directory — adds new pages, removes deleted."""
     manifest = sync_canvas_manifest()
@@ -1726,6 +1773,7 @@ def sync_manifest():
     })
 
 
+# @uxid routes/canvas::_resolve_page_entry_locked
 def _resolve_page_entry_locked(page_id: str) -> tuple[dict, str | None, bool]:
     """Find the manifest entry for ``page_id`` — caller must hold _manifest_lock.
 
@@ -1769,6 +1817,7 @@ def _resolve_page_entry_locked(page_id: str) -> tuple[dict, str | None, bool]:
     return manifest, None, file_on_disk
 
 
+# @uxid routes/canvas::_page_not_found
 def _page_not_found(page_id: str, file_on_disk: bool):
     """404 that says WHY (#477: the error must name the real cause)."""
     if file_on_disk:
@@ -1787,6 +1836,7 @@ def _page_not_found(page_id: str, file_on_disk: bool):
 
 
 @canvas_bp.route('/api/canvas/manifest/page/<page_id>', methods=['GET', 'PATCH', 'DELETE'])
+# @uxid routes/canvas::handle_page_metadata
 def handle_page_metadata(page_id):
     """Get, update, or delete page metadata."""
     if request.method == 'GET':
@@ -2008,6 +2058,7 @@ def handle_page_metadata(page_id):
 
 
 @canvas_bp.route('/api/canvas/manifest/category', methods=['GET', 'POST', 'PATCH'])
+# @uxid routes/canvas::handle_category
 def handle_category():
     """List, create, or update categories."""
     if request.method == 'GET':
@@ -2047,6 +2098,7 @@ def handle_category():
 
 
 @canvas_bp.route('/api/canvas/manifest/access/<page_id>', methods=['POST'])
+# @uxid routes/canvas::track_access
 def track_access(page_id):
     """Track page access (for recently viewed and access count)."""
     track_page_access(page_id)
@@ -2070,6 +2122,7 @@ _BIZ_STORE_BIZ_FILENAME_RE = re.compile(
 _BIZ_STORE_SDK_RE = re.compile(r'/jb/v1/jb\.js\b|/api/biz/v1\b', re.I)
 
 
+# @uxid routes/canvas::lint_company_storage
 def lint_company_storage(html: str, filename: str = '', *, is_new_page: bool = True) -> list[str]:
     """Advisory BIZ-STORE lint (client-backend-design.md §12, host 250).
 
@@ -2109,6 +2162,7 @@ def lint_company_storage(html: str, filename: str = '', *, is_new_page: bool = T
 
 
 @canvas_bp.route('/api/canvas/pages', methods=['POST'])
+# @uxid routes/canvas::create_canvas_page
 def create_canvas_page():
     """
     Save a new canvas page from HTML content.
@@ -2235,6 +2289,7 @@ _PUBLIC_DATA_FILES = {
 }
 
 
+# @uxid routes/canvas::_canvas_data_denied
 def _canvas_data_denied(filename):
     """401 Response if this _data file needs auth and the caller lacks it, else None.
 
@@ -2257,6 +2312,7 @@ def _canvas_data_denied(filename):
     return jsonify({'error': 'unauthorized'}), 401
 
 @canvas_bp.route('/api/canvas/data/<path:filename>', methods=['GET'])
+# @uxid routes/canvas::canvas_data
 def canvas_data(filename):
     """Serve JSON data files for system canvas pages.
 
@@ -2282,6 +2338,7 @@ def canvas_data(filename):
 
 
 @canvas_bp.route('/canvas-data/<path:filename>', methods=['GET'])
+# @uxid routes/canvas::canvas_data_static
 def canvas_data_static(filename):
     """Serve processed-song / canvas media assets (audio stems, json, etc.) from
     canvas-pages/_data/. Companion to /api/canvas/data/ (json-only) — this one serves
@@ -2304,15 +2361,18 @@ def canvas_data_static(filename):
     return resp
 
 
+# @uxid routes/canvas::_canvas_data_file
 def _canvas_data_file(filename) -> Anchored:
     """canvas-pages/_data/<filename>, anchored at the canvas-pages MOUNT (no-follow walk)."""
     return Anchored(_CANVAS_DATA_DIR.parent, f'{_CANVAS_DATA_DIR.name}/{filename}')
 
 
+# @uxid routes/canvas::_ovu_is_empty
 def _ovu_is_empty(v):
     return v is None or v == "" or v == [] or v == {}
 
 
+# @uxid routes/canvas::_ovu_merge_preserve
 def _ovu_merge_preserve(base, incoming):
     """Deep-merge `incoming` into `base` but NEVER overwrite a populated base value
     with an empty incoming one. Protects the website-setup record so a partial/fresh
@@ -2329,6 +2389,7 @@ def _ovu_merge_preserve(base, incoming):
 
 
 @canvas_bp.route('/api/canvas/data/<path:filename>', methods=['POST'])
+# @uxid routes/canvas::canvas_data_write
 def canvas_data_write(filename):
     """Write JSON data from canvas pages (e.g. approval actions)."""
     if not filename.endswith('.json'):
@@ -2409,11 +2470,13 @@ _WORKSPACE_DIR_MODE = 0o2770   # setgid: new entries stay in the sandbox group
 _WORKSPACE_FILE_MODE = 0o664   # editable from the terminal's sandbox user too
 
 
+# @uxid routes/canvas::_workspace_root
 def _workspace_root() -> Path:
     CODE_WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
     return CODE_WORKSPACE_DIR
 
 
+# @uxid routes/canvas::_workspace_rel
 def _workspace_rel(raw) -> str | None:
     """The caller's path as a plain relative path, or None (no '..', no absolute)."""
     try:
@@ -2423,6 +2486,7 @@ def _workspace_rel(raw) -> str | None:
 
 
 @canvas_bp.route('/api/workspace/tree', methods=['GET'])
+# @uxid routes/canvas::workspace_tree
 def workspace_tree():
     """Return the workspace file tree (relative paths, dirs + files). Symlinks are not listed."""
     root = _workspace_root()
@@ -2462,6 +2526,7 @@ def workspace_tree():
 
 
 @canvas_bp.route('/api/workspace/file', methods=['GET'])
+# @uxid routes/canvas::workspace_file_read
 def workspace_file_read():
     """Read a single workspace file as UTF-8 text for the editor."""
     raw = request.args.get('path', '').strip()
@@ -2490,6 +2555,7 @@ def workspace_file_read():
 
 
 @canvas_bp.route('/api/workspace/file', methods=['POST'])
+# @uxid routes/canvas::workspace_file_write
 def workspace_file_write():
     """Create or overwrite a workspace file (also creates parent dirs)."""
     data = request.get_json(silent=True) or {}
@@ -2519,6 +2585,7 @@ def workspace_file_write():
 
 
 @canvas_bp.route('/api/workspace/mkdir', methods=['POST'])
+# @uxid routes/canvas::workspace_mkdir
 def workspace_mkdir():
     """Create a directory inside the workspace."""
     data = request.get_json(silent=True) or {}
@@ -2540,6 +2607,7 @@ def workspace_mkdir():
 
 
 @canvas_bp.route('/api/canvas/mtime/<path:filename>', methods=['GET'])
+# @uxid routes/canvas::canvas_mtime
 def canvas_mtime(filename):
     """Return last modified time of a canvas page (frontend uses to detect changes)."""
     resolved = _safe_canvas_path(str(CANVAS_PAGES_DIR), filename)
@@ -2554,6 +2622,7 @@ def canvas_mtime(filename):
 # ---------------------------------------------------------------------------
 
 @canvas_bp.route('/api/canvas/versions/<page_id>', methods=['GET'])
+# @uxid routes/canvas::get_page_versions
 def get_page_versions(page_id):
     """List all saved versions of a canvas page.
     GET /api/canvas/versions/my-dashboard
@@ -2568,6 +2637,7 @@ def get_page_versions(page_id):
 
 
 @canvas_bp.route('/api/canvas/versions/<page_id>/<int:timestamp>', methods=['GET'])
+# @uxid routes/canvas::preview_version
 def preview_version(page_id, timestamp):
     """Preview a specific version's HTML content.
     GET /api/canvas/versions/my-dashboard/1709510400
@@ -2580,6 +2650,7 @@ def preview_version(page_id, timestamp):
 
 
 @canvas_bp.route('/api/canvas/versions/<page_id>/<int:timestamp>/restore', methods=['POST'])
+# @uxid routes/canvas::restore_page_version
 def restore_page_version(page_id, timestamp):
     """Restore a canvas page to a previous version.
     POST /api/canvas/versions/my-dashboard/1709510400/restore
@@ -2618,6 +2689,7 @@ _BUILD_LOG_DIR = WORKSPACE_DIR / 'Agent' / 'scripts' / 'logs'
 _ZCODE_SESSIONS_DIR = _BUILD_LOG_DIR / 'zcode-sessions'
 
 
+# @uxid routes/canvas::_parse_jsonl_to_lines
 def _parse_jsonl_to_lines(jsonl_path):
     """Parse a z-code JSONL session file into human-readable activity lines."""
     import json as _json
@@ -2689,6 +2761,7 @@ def _parse_jsonl_to_lines(jsonl_path):
 
 
 @canvas_bp.route('/api/canvas/build-log/<project>', methods=['GET'])
+# @uxid routes/canvas::canvas_build_log
 def canvas_build_log(project):
     """Return parsed z-code JSONL session activity as human-readable console lines.
 
@@ -2796,6 +2869,7 @@ def canvas_build_log(project):
 
 _DATAFORSEO_BASE = 'https://api.dataforseo.com/v3'
 
+# @uxid routes/canvas::_dataforseo_auth
 def _dataforseo_auth():
     """Return (login, password) from env or None."""
     login = os.getenv('DATAFORSEO_LOGIN', '')
@@ -2806,6 +2880,7 @@ def _dataforseo_auth():
 
 
 @canvas_bp.route('/api/dataforseo/balance', methods=['GET'])
+# @uxid routes/canvas::dataforseo_balance
 def dataforseo_balance():
     """Return DataForSEO account balance and usage info."""
     auth = _dataforseo_auth()
@@ -2824,6 +2899,7 @@ def dataforseo_balance():
 
 
 @canvas_bp.route('/api/dataforseo/proxy', methods=['POST'])
+# @uxid routes/canvas::dataforseo_proxy
 def dataforseo_proxy():
     """Proxy a DataForSEO API call. Body: {endpoint: "...", data: [...]}."""
     auth = _dataforseo_auth()

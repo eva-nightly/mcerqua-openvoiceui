@@ -30,11 +30,13 @@ REPORTS_DIR = RUNTIME_DIR / 'issue-reports'
 FEEDBACK_URL = 'https://feedback.openvoiceui.com/api/report'
 
 
+# @uxid routes/report_issue::_is_public_install
 def _is_public_install() -> bool:
     """True if this is a public/Pinokio install (no Clerk auth configured)."""
     return not os.environ.get('CLERK_PUBLISHABLE_KEY', '').strip()
 
 
+# @uxid routes/report_issue::_forward_to_feedback_service
 def _forward_to_feedback_service(report: dict):
     """Fire-and-forget POST to the public feedback service."""
     try:
@@ -53,6 +55,7 @@ def _forward_to_feedback_service(report: dict):
 
 
 @report_issue_bp.route('/api/report-issue', methods=['POST'])
+# @uxid routes/report_issue::submit_issue
 def submit_issue():
     data = request.get_json(force=True, silent=True) or {}
 
@@ -111,6 +114,7 @@ def submit_issue():
 
 
 @report_issue_bp.route('/api/report-issues', methods=['GET'])
+# @uxid routes/report_issue::list_issues
 def list_issues():
     """Return last N issue reports, newest first."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)

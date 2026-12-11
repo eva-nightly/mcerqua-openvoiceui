@@ -49,6 +49,7 @@ _latest_frame: dict = {'image': None, 'ts': 0}
 _deepface = None
 _deepface_lock = threading.Lock()
 
+# @uxid routes/vision::_get_deepface
 def _get_deepface():
     global _deepface
     if _deepface is None:
@@ -63,6 +64,7 @@ def _get_deepface():
     return _deepface
 
 
+# @uxid routes/vision::_clear_deepface_cache
 def _clear_deepface_cache():
     """Delete DeepFace's cached face index so newly registered/deleted faces are picked up."""
     for pkl in FACES_DIR.glob('*.pkl'):
@@ -95,6 +97,7 @@ DEFAULT_VISION_FALLBACK = os.environ.get('VISION_MODEL_FALLBACK', 'gemini-pro-la
 DEFAULT_VISION_PROVIDER = 'google'
 
 
+# @uxid routes/vision::_get_vision_model
 def _get_vision_model() -> tuple[str, str]:
     """Return (model_id, provider) from active profile or env defaults."""
     try:
@@ -111,6 +114,7 @@ def _get_vision_model() -> tuple[str, str]:
     return DEFAULT_VISION_MODEL, DEFAULT_VISION_PROVIDER
 
 
+# @uxid routes/vision::_call_vision_via_claude
 def _call_vision_via_claude(container_img_path: str, prompt: str) -> str:
     """
     Analyze an uploaded image file using headless Claude Code (subscription, no marginal cost).
@@ -131,9 +135,11 @@ def _call_vision_via_claude(container_img_path: str, prompt: str) -> str:
     filename = Path(container_img_path).name
     host_img_path = f'/mnt/clients/{tenant}/openvoiceui/uploads/{filename}'
 
+    # @uxid routes/vision::_call_vision_via_claude.vision_prompt
     vision_prompt = f'Read the image file at {host_img_path} and then: {prompt}'
 
     # Source platform keys to get CLAUDE_CODE_OAUTH_TOKEN, then run claude with full path
+    # @uxid routes/vision::_call_vision_via_claude.bash_cmd
     bash_cmd = (
         'set -a; source /mnt/system/base/.platform-keys.env 2>/dev/null; set +a; '
         'PATH="/home/node/.local/bin:$PATH" '
@@ -164,6 +170,7 @@ def _call_vision_via_claude(container_img_path: str, prompt: str) -> str:
     return result
 
 
+# @uxid routes/vision::_gemini_vision
 def _gemini_vision(image_b64: str, mime: str, prompt: str, model: str) -> str:
     """One Gemini generateContent call. Raises on non-2xx so the caller can fall back."""
     key = os.environ.get('GEMINI_API_KEY', '')
@@ -189,6 +196,7 @@ def _gemini_vision(image_b64: str, mime: str, prompt: str, model: str) -> str:
     return (cands[0]['content']['parts'][0].get('text') or '').strip()
 
 
+# @uxid routes/vision::_call_vision
 def _call_vision(image_b64: str, prompt: str, model: str | None = None, file_path: str | None = None) -> str:
     """
     Send an image + prompt to Gemini and return the text response.
@@ -247,6 +255,7 @@ def _call_vision(image_b64: str, prompt: str, model: str | None = None, file_pat
 # ---------------------------------------------------------------------------
 
 @vision_bp.route('/api/vision', methods=['POST'])
+# @uxid routes/vision::vision_analyze
 def vision_analyze():
     """Analyze a camera frame with the configured vision model."""
     data   = request.get_json(silent=True) or {}
@@ -272,6 +281,7 @@ def vision_analyze():
 _FRAME_MAX_BYTES = 5 * 1024 * 1024  # 5 MB max per frame
 
 @vision_bp.route('/api/frame', methods=['POST'])
+# @uxid routes/vision::receive_frame
 def receive_frame():
     """Store the latest camera frame in memory for use by other endpoints."""
     if request.content_length and request.content_length > _FRAME_MAX_BYTES:
@@ -291,6 +301,7 @@ def receive_frame():
 # ---------------------------------------------------------------------------
 
 @vision_bp.route('/api/identify', methods=['POST'])
+# @uxid routes/vision::identify_face
 def identify_face():
     """
     Identify who is in the camera frame using DeepFace (local, free, no API calls).
@@ -374,6 +385,7 @@ def identify_face():
 # GET /api/faces  — list registered faces
 # ---------------------------------------------------------------------------
 
+# @uxid routes/vision::_list_faces_data
 def _list_faces_data():
     entries = []
     for face_dir in sorted(FACES_DIR.iterdir()):
@@ -386,6 +398,7 @@ def _list_faces_data():
 
 
 @vision_bp.route('/api/faces', methods=['GET'])
+# @uxid routes/vision::list_faces
 def list_faces():
     return jsonify({'faces': _list_faces_data()})
 
@@ -395,6 +408,7 @@ def list_faces():
 # ---------------------------------------------------------------------------
 
 @vision_bp.route('/api/faces/<name>', methods=['POST'])
+# @uxid routes/vision::register_face
 def register_face(name):
     """Save a face photo for a named person."""
     # Sanitize name
@@ -433,6 +447,7 @@ def register_face(name):
 # ---------------------------------------------------------------------------
 
 @vision_bp.route('/api/faces/<name>', methods=['DELETE'])
+# @uxid routes/vision::delete_face
 def delete_face(name):
     safe_name = re.sub(r'[^a-zA-Z0-9_\- ]', '', name).strip()
     face_dir  = FACES_DIR / safe_name
@@ -451,6 +466,7 @@ def delete_face(name):
 # ---------------------------------------------------------------------------
 
 @vision_bp.route('/api/vision/models', methods=['GET'])
+# @uxid routes/vision::list_vision_models
 def list_vision_models():
     active_model, _ = _get_vision_model()
     return jsonify({'models': VISION_MODELS, 'active': active_model})

@@ -31,6 +31,7 @@ canvas_styles_bp = Blueprint('canvas_styles', __name__)
 
 
 @canvas_styles_bp.after_request
+# @uxid routes/canvas_styles::_no_store
 def _no_store(resp):
     # Canvas no-cache policy: style state must never be served stale — a cached
     # /api/canvas/styles response makes the picker show the OLD active style
@@ -44,6 +45,7 @@ def _no_store(resp):
 
 
 @canvas_styles_bp.get('/api/canvas/styles')
+# @uxid routes/canvas_styles::list_styles
 def list_styles():
     include_archived = request.args.get('archived') == '1'
     return jsonify({
@@ -53,6 +55,7 @@ def list_styles():
 
 
 @canvas_styles_bp.get('/api/canvas/styles/<style_id>')
+# @uxid routes/canvas_styles::get_style
 def get_style(style_id):
     style = store.get_style(style_id)
     if style is None:
@@ -61,6 +64,7 @@ def get_style(style_id):
 
 
 @canvas_styles_bp.post('/api/canvas/styles')
+# @uxid routes/canvas_styles::create_style
 def create_style():
     data = request.get_json(silent=True) or {}
     clone_from = data.pop('clone_from', None)
@@ -90,6 +94,7 @@ def create_style():
 
 
 @canvas_styles_bp.put('/api/canvas/styles/<style_id>')
+# @uxid routes/canvas_styles::update_style
 def update_style(style_id):
     existing = store.load_customs().get(style_id)
     if existing is None:
@@ -117,6 +122,7 @@ def update_style(style_id):
     return jsonify({'ok': True, 'id': style_id})
 
 
+# @uxid routes/canvas_styles::_set_archived
 def _set_archived(style_id, archived):
     existing = store.load_customs().get(style_id)
     if existing is None:
@@ -131,16 +137,19 @@ def _set_archived(style_id, archived):
 
 
 @canvas_styles_bp.post('/api/canvas/styles/<style_id>/archive')
+# @uxid routes/canvas_styles::archive_style
 def archive_style(style_id):
     return _set_archived(style_id, True)
 
 
 @canvas_styles_bp.post('/api/canvas/styles/<style_id>/unarchive')
+# @uxid routes/canvas_styles::unarchive_style
 def unarchive_style(style_id):
     return _set_archived(style_id, False)
 
 
 @canvas_styles_bp.post('/api/canvas/styles/<style_id>/activate')
+# @uxid routes/canvas_styles::activate_style
 def activate_style(style_id):
     style = store.activate(style_id)
     if style is None:
@@ -152,6 +161,7 @@ def activate_style(style_id):
 
 
 @canvas_styles_bp.get('/api/canvas/lint/<page_id>')
+# @uxid routes/canvas_styles::lint_page
 def lint_page(page_id):
     """Deterministic page QA: emoji-as-icons, banned colors, CDN frameworks,
     missing viewport/page-icon, active-style mismatch. Agents run this after
@@ -187,6 +197,7 @@ _URL_SHAPE_RE = re.compile(
 
 
 @canvas_styles_bp.post('/api/canvas/styles/from-website')
+# @uxid routes/canvas_styles::style_from_website
 def style_from_website():
     """Ask the host to review a website and build a matching style.
 
@@ -231,6 +242,7 @@ def style_from_website():
 
 
 @canvas_styles_bp.get('/api/canvas/styles/from-website')
+# @uxid routes/canvas_styles::style_from_website_latest
 def style_from_website_latest():
     """The most recent brand-review job, so the picker can resume after a reload.
 
@@ -244,6 +256,7 @@ def style_from_website_latest():
     return jsonify({'job': _brand_job_view(jobs[0])})
 
 
+# @uxid routes/canvas_styles::_brand_job_view
 def _brand_job_view(job: dict) -> dict:
     out = {
         'job_id': job['id'],
@@ -275,6 +288,7 @@ def _brand_job_view(job: dict) -> dict:
 
 
 @canvas_styles_bp.get('/api/canvas/styles/from-website/<job_id>')
+# @uxid routes/canvas_styles::style_from_website_status
 def style_from_website_status(job_id):
     job = tool_jobs.get(job_id)
     if not job:
@@ -285,6 +299,7 @@ def style_from_website_status(job_id):
 
 
 @canvas_styles_bp.get('/api/canvas/styles/<style_id>/preview')
+# @uxid routes/canvas_styles::preview_style
 def preview_style(style_id):
     style = store.get_style(style_id)
     if style is None:

@@ -145,11 +145,13 @@ WEBHOOK_MAX_BYTES = 256 * 1024
 _DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 
+# @uxid plugins/booking/routes/booking::_root_fd
 def _root_fd(root) -> int:
     """fd on the uploads MOUNT point (its own path is not agent-replaceable)."""
     return os.open(str(root), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
 
 
+# @uxid plugins/booking/routes/booking::_subdir_fd
 def _subdir_fd(root, sub, create=False) -> int:
     """fd on root/sub (one component, '' = root), never following a symlink."""
     rfd = _root_fd(root)
@@ -170,6 +172,7 @@ def _subdir_fd(root, sub, create=False) -> int:
         os.close(rfd)
 
 
+# @uxid plugins/booking/routes/booking::_split
 def _split(rel):
     parts = [p for p in str(rel).split("/") if p]
     if not parts or len(parts) > 2 or any(p in (".", "..") for p in parts):
@@ -177,6 +180,7 @@ def _split(rel):
     return ("/".join(parts[:-1]), parts[-1])
 
 
+# @uxid plugins/booking/routes/booking::_read_text
 def _read_text(root, rel):
     """root/rel as text, or None if absent. Refuses a symlink."""
     if _Anchored is not None:
@@ -195,6 +199,7 @@ def _read_text(root, rel):
         os.close(dfd)
 
 
+# @uxid plugins/booking/routes/booking::_atomic_write_text
 def _atomic_write_text(root, rel, text, create_dirs=False) -> None:
     """Replace root/rel: random O_EXCL|O_NOFOLLOW temp in the pinned dir, then rename."""
     if _Anchored is not None:
@@ -227,6 +232,7 @@ def _atomic_write_text(root, rel, text, create_dirs=False) -> None:
         os.close(dfd)
 
 
+# @uxid plugins/booking/routes/booking::_append_text
 def _append_text(root, rel, text) -> None:
     """Append to root/rel, creating it; refuses a symlink."""
     if _Anchored is not None:
@@ -243,6 +249,7 @@ def _append_text(root, rel, text) -> None:
         os.close(dfd)
 
 
+# @uxid plugins/booking/routes/booking::_regular_mtime
 def _regular_mtime(root, rel):
     """st_mtime_ns of root/rel if it is a regular file (no symlink followed anywhere), else None."""
     try:
@@ -260,6 +267,7 @@ def _regular_mtime(root, rel):
         return None
 
 
+# @uxid plugins/booking/routes/booking::_secret_candidates
 def _secret_candidates(path, secrets_name, legacy=None):
     """[(root, rel), ...] to try in order for one secret file (see SECRETS_DIRNAME above).
 
@@ -277,6 +285,7 @@ def _secret_candidates(path, secrets_name, legacy=None):
     return out
 
 
+# @uxid plugins/booking/routes/booking::_config_source
 def _config_source() -> str:
     """Relative name of the config file _load_config would read ('' if none). Never a value."""
     for root, rel in _secret_candidates(CONFIG_PATH, SECRETS_CONFIG_NAME, LEGACY_CONFIG_PATH):
@@ -285,6 +294,7 @@ def _config_source() -> str:
     return ""
 
 
+# @uxid plugins/booking/routes/booking::_load_config
 def _load_config() -> dict:
     """Read the server-side config: newest of .booking-secrets/ + the old dotfile, else legacy. {} if none."""
     for root, rel in _secret_candidates(CONFIG_PATH, SECRETS_CONFIG_NAME, LEGACY_CONFIG_PATH):
@@ -297,34 +307,40 @@ def _load_config() -> dict:
     return {}
 
 
+# @uxid plugins/booking/routes/booking::_save_config
 def _save_config(data: dict) -> None:
     """Persist the config atomically (no-follow temp, then rename) into .booking-secrets/."""
     _atomic_write_text(CONFIG_PATH.parent, f"{SECRETS_DIRNAME}/{SECRETS_CONFIG_NAME}",
                        json.dumps(data, indent=2), create_dirs=True)
 
 
+# @uxid plugins/booking/routes/booking::_save_webhook_secret
 def _save_webhook_secret(value: str) -> None:
     """Persist the signing secret ('' clears it) into .booking-secrets/."""
     _atomic_write_text(WEBHOOK_SECRET_PATH.parent, f"{SECRETS_DIRNAME}/{SECRETS_WEBHOOK_NAME}",
                        value, create_dirs=True)
 
 
+# @uxid plugins/booking/routes/booking::_api_url
 def _api_url() -> str:
     cfg = _load_config()
     return (cfg.get("api_url") or CAL_API_URL_DEFAULT).rstrip("/")
 
 
+# @uxid plugins/booking/routes/booking::_api_key
 def _api_key() -> str:
     """Resolve the Cal.diy API key: config file first, then env."""
     cfg = _load_config()
     return cfg.get("api_key") or CAL_API_KEY_ENV
 
 
+# @uxid plugins/booking/routes/booking::_username
 def _username() -> str:
     cfg = _load_config()
     return cfg.get("username") or CAL_USERNAME_ENV
 
 
+# @uxid plugins/booking/routes/booking::_webhook_secret
 def _webhook_secret() -> str:
     """Signing secret: newest of .booking-secrets/ + the old dotfile, then a legacy config value, then env."""
     cands = _secret_candidates(WEBHOOK_SECRET_PATH, SECRETS_WEBHOOK_NAME)
@@ -340,6 +356,7 @@ def _webhook_secret() -> str:
     return cfg.get("webhook_secret") or CAL_WEBHOOK_SECRET_ENV
 
 
+# @uxid plugins/booking/routes/booking::_mask
 def _mask(secret: str) -> str:
     """Mask a secret for safe display (keep last 4 chars)."""
     if not secret:
@@ -349,6 +366,7 @@ def _mask(secret: str) -> str:
     return "•" * (len(secret) - 4) + secret[-4:]
 
 
+# @uxid plugins/booking/routes/booking::_cal_headers
 def _cal_headers(json_body: bool = False) -> dict:
     headers = {
         "Authorization": f"Bearer {_api_key()}",
@@ -359,6 +377,7 @@ def _cal_headers(json_body: bool = False) -> dict:
     return headers
 
 
+# @uxid plugins/booking/routes/booking::_not_configured
 def _not_configured():
     """Standard 503 payload when no API key is set yet."""
     return jsonify({
@@ -369,6 +388,7 @@ def _not_configured():
     }), 503
 
 
+# @uxid plugins/booking/routes/booking::_proxy
 def _proxy(method: str, path: str, *, params=None, json_body=None):
     """
     Proxy a request to the Cal.diy REST API v2, attaching the tenant's key.
@@ -414,6 +434,7 @@ def _proxy(method: str, path: str, *, params=None, json_body=None):
 # ---------------------------------------------------------------------------
 
 @booking_bp.route("/api/booking/status", methods=["GET"])
+# @uxid plugins/booking/routes/booking::status
 def status():
     """Report whether booking is configured and whether Cal.diy is reachable."""
     key = _api_key()
@@ -452,6 +473,7 @@ def status():
 # ---------------------------------------------------------------------------
 
 @booking_bp.route("/api/booking/slots", methods=["GET"])
+# @uxid plugins/booking/routes/booking::slots
 def slots():
     """Proxy GET /v2/slots — available slots for an event type in a date range."""
     params = {}
@@ -470,6 +492,7 @@ def slots():
 # ---------------------------------------------------------------------------
 
 @booking_bp.route("/api/booking/bookings", methods=["GET"])
+# @uxid plugins/booking/routes/booking::list_bookings
 def list_bookings():
     """Proxy GET /v2/bookings — list bookings, default status=upcoming."""
     params = {"status": request.args.get("status", "upcoming")}
@@ -481,6 +504,7 @@ def list_bookings():
 
 
 @booking_bp.route("/api/booking/bookings", methods=["POST"])
+# @uxid plugins/booking/routes/booking::create_booking
 def create_booking():
     """Proxy POST /v2/bookings — create a booking."""
     body = request.get_json(silent=True) or {}
@@ -488,6 +512,7 @@ def create_booking():
 
 
 @booking_bp.route("/api/booking/bookings/<uid>/cancel", methods=["POST"])
+# @uxid plugins/booking/routes/booking::cancel_booking
 def cancel_booking(uid):
     """Proxy POST /v2/bookings/<uid>/cancel — cancel a booking by uid."""
     body = request.get_json(silent=True) or {}
@@ -499,6 +524,7 @@ def cancel_booking(uid):
 # ---------------------------------------------------------------------------
 
 @booking_bp.route("/api/booking/block", methods=["POST"])
+# @uxid plugins/booking/routes/booking::block_time
 def block_time():
     """
     Reserve/block slots for a day so customers can't book them.
@@ -531,6 +557,7 @@ def block_time():
 # Webhook receiver — verify HMAC, log, fan out
 # ---------------------------------------------------------------------------
 
+# @uxid plugins/booking/routes/booking::_verify_signature
 def _verify_signature(raw_body: bytes, signature: str, secret: str) -> bool:
     """
     Verify the x-cal-signature-256 header. Cal.com signs the raw request body
@@ -544,6 +571,7 @@ def _verify_signature(raw_body: bytes, signature: str, secret: str) -> bool:
     return hmac.compare_digest(expected, candidate.strip())
 
 
+# @uxid plugins/booking/routes/booking::_log_event
 def _log_event(record: dict) -> None:
     """Append a webhook event to the per-tenant JSONL log."""
     try:
@@ -552,6 +580,7 @@ def _log_event(record: dict) -> None:
         logger.error("booking: cannot write event log: %s", e)
 
 
+# @uxid plugins/booking/routes/booking::_booking_contact
 def _booking_contact(payload: dict) -> list:
     """[(label, value), ...] — the customer's phone, email and address from a Cal.com/Cal.diy
     webhook payload, for the OWNER's booking notice. Reads the first attendee, then the booking
@@ -584,6 +613,7 @@ def _booking_contact(payload: dict) -> list:
     return out
 
 
+# @uxid plugins/booking/routes/booking::_notify_phones
 def _notify_phones(raw) -> list:
     """notify_phone may be one string or a list of strings (co-owners). Returns the
     de-duplicated, order-preserving list of non-empty numbers."""
@@ -596,6 +626,7 @@ def _notify_phones(raw) -> list:
     return out
 
 
+# @uxid plugins/booking/routes/booking::notify_sms
 def notify_sms(event_type: str, payload: dict) -> None:
     """
     Notify the CLIENT (business owner, not the customer) that their calendar
@@ -647,6 +678,7 @@ def notify_sms(event_type: str, payload: dict) -> None:
             logger.error("booking: notify_sms queue write failed: %s", e)
 
 
+# @uxid plugins/booking/routes/booking::crm_record
 def crm_record(event_type: str, payload: dict) -> None:
     """
     Fan-out stub: record a booking in Twenty CRM.
@@ -664,6 +696,7 @@ _FANOUT_EVENTS = {"BOOKING_CREATED", "BOOKING_CANCELLED", "BOOKING_RESCHEDULED"}
 
 
 @booking_bp.route(WEBHOOK_PATH, methods=["POST"])
+# @uxid plugins/booking/routes/booking::webhook
 def webhook():
     """
     Receive a signed Cal.diy webhook, verify it, log it, and fan out to
@@ -723,6 +756,7 @@ def webhook():
     return jsonify({"ok": True, "event": event_type, "verified": True})
 
 
+# @uxid plugins/booking/routes/booking::_public_webhook_gate
 def _public_webhook_gate():
     """Pre-auth dispatch for EXACTLY `POST /api/booking/webhook`; every other request
     returns None and goes on to the app's normal Clerk gate."""
@@ -732,6 +766,7 @@ def _public_webhook_gate():
 
 
 @booking_bp.record_once
+# @uxid plugins/booking/routes/booking::_install_public_webhook_gate
 def _install_public_webhook_gate(state):
     """Make the webhook reachable by Cal's servers (no Clerk session) WITHOUT an image change.
 
@@ -760,6 +795,7 @@ def _install_public_webhook_gate(state):
 # ---------------------------------------------------------------------------
 
 @booking_bp.route("/api/booking/config", methods=["GET"])
+# @uxid plugins/booking/routes/booking::get_config
 def get_config():
     """Return the saved config with the API key + webhook secret masked."""
     cfg = _load_config()
@@ -777,6 +813,7 @@ def get_config():
 
 
 @booking_bp.route("/api/booking/config", methods=["POST"])
+# @uxid plugins/booking/routes/booking::save_config
 def save_config():
     """
     Persist config server-side. Body keys (all optional, merged into existing):
@@ -831,6 +868,7 @@ def save_config():
 # ---------------------------------------------------------------------------
 
 @booking_bp.route("/api/booking/manage", methods=["GET"])
+# @uxid plugins/booking/routes/booking::manage_info
 def manage_info():
     """Consumer-page payload: booking link, embed base, and owner Cal login."""
     cfg = _load_config()

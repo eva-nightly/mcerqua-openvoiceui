@@ -56,10 +56,12 @@ GATEWAY_URL = os.getenv('CLAWDBOT_GATEWAY_URL', 'ws://127.0.0.1:18791')
 GATEWAY_AUTH_TOKEN = None  # read at call time so env changes propagate
 
 
+# @uxid routes/admin::_get_auth_token
 def _get_auth_token() -> str | None:
     return os.getenv('CLAWDBOT_AUTH_TOKEN')
 
 
+# @uxid routes/admin::_gateway_rpc
 async def _gateway_rpc(method: str, params: dict, timeout: float = 10.0) -> dict:
     """
     Connect to Gateway, handshake, send one RPC request, return the response.
@@ -150,6 +152,7 @@ async def _gateway_rpc(method: str, params: dict, timeout: float = 10.0) -> dict
         return {"ok": False, "error": "Internal server error"}
 
 
+# @uxid routes/admin::_run_rpc
 def _run_rpc(method: str, params: dict, timeout: float = 10.0) -> dict:
     """Synchronous wrapper around _gateway_rpc for use in Flask routes."""
     try:
@@ -191,6 +194,7 @@ ALLOWED_RPC_METHODS = frozenset({
 # ---------------------------------------------------------------------------
 
 @admin_bp.route('/api/auth/me', methods=['GET'])
+# @uxid routes/admin::auth_me
 def auth_me():
     """Return the current user's display name from the container environment."""
     username = os.getenv('JAMBOT_TENANT') or os.getenv('CLIENT_NAME') or 'User'
@@ -198,6 +202,7 @@ def auth_me():
 
 
 @admin_bp.route('/api/auth/check', methods=['GET'])
+# @uxid routes/admin::auth_check
 def auth_check():
     """
     Check if the current Clerk session is on the allowed list.
@@ -228,6 +233,7 @@ def auth_check():
 # ---------------------------------------------------------------------------
 
 @admin_bp.route('/api/admin/gateway/status', methods=['GET'])
+# @uxid routes/admin::gateway_status
 def gateway_status():
     """
     Ping the Gateway — connect, handshake, disconnect.
@@ -263,6 +269,7 @@ def gateway_status():
 
 
 @admin_bp.route('/api/admin/gateway/rpc', methods=['POST'])
+# @uxid routes/admin::gateway_rpc_proxy
 def gateway_rpc_proxy():
     """
     Proxy an arbitrary RPC call to the Gateway.
@@ -299,6 +306,7 @@ def gateway_rpc_proxy():
 # ---------------------------------------------------------------------------
 
 @admin_bp.route('/api/refactor/status', methods=['GET'])
+# @uxid routes/admin::refactor_status
 def refactor_status():
     """
     Return the full playbook-state.json — all task statuses, phase gates, etc.
@@ -315,6 +323,7 @@ def refactor_status():
 
 
 @admin_bp.route('/api/refactor/activity', methods=['GET'])
+# @uxid routes/admin::refactor_activity
 def refactor_activity():
     """
     Return the last 50 entries from activity-log.jsonl.
@@ -337,6 +346,7 @@ def refactor_activity():
 
 
 @admin_bp.route('/api/refactor/metrics', methods=['GET'])
+# @uxid routes/admin::refactor_metrics
 def refactor_metrics():
     """Return metrics.json (line counts, test coverage, etc.)."""
     if not METRICS_PATH.exists():
@@ -350,6 +360,7 @@ def refactor_metrics():
 
 
 @admin_bp.route('/api/refactor/control', methods=['POST'])
+# @uxid routes/admin::refactor_control
 def refactor_control():
     """
     Control the refactor automation.
@@ -411,6 +422,7 @@ def refactor_control():
 # ---------------------------------------------------------------------------
 
 @admin_bp.route('/api/server-stats', methods=['GET'])
+# @uxid routes/admin::server_stats
 def server_stats():
     """
     VPS resource snapshot — CPU, RAM, disk, uptime, top processes.
@@ -478,6 +490,7 @@ def server_stats():
 # ---------------------------------------------------------------------------
 
 @admin_bp.route('/api/admin/install/start', methods=['POST'])
+# @uxid routes/admin::install_start
 def install_start():
     """
     Trigger agent-driven framework installation.
@@ -592,6 +605,7 @@ def install_start():
 # ---------------------------------------------------------------------------
 
 @admin_bp.route('/api/admin/clients', methods=['GET'])
+# @uxid routes/admin::list_clients
 def list_clients():
     """Scan /mnt/clients/ for all client directories and report status."""
     clients_dir = Path('/mnt/clients')
@@ -692,31 +706,40 @@ _OPENCLAW_CONFIG_RO_FALLBACK = Path('/app/runtime/openclaw-client.json')
 from services.ai_providers import load_ai_providers as _load_ai_providers
 
 
+# @uxid routes/admin::_AIProvidersProxy
 class _AIProvidersProxy:
     """Read-only mapping proxy so `_AI_PROVIDERS` reflects config/ai-providers.json
     on every access without changing the many `_AI_PROVIDERS[pid]` call sites."""
 
+    # @uxid routes/admin::_AIProvidersProxy._data
     def _data(self):
         return _load_ai_providers()
 
+    # @uxid routes/admin::_AIProvidersProxy.__getitem__
     def __getitem__(self, key):
         return self._data()[key]
 
+    # @uxid routes/admin::_AIProvidersProxy.__contains__
     def __contains__(self, key):
         return key in self._data()
 
+    # @uxid routes/admin::_AIProvidersProxy.get
     def get(self, key, default=None):
         return self._data().get(key, default)
 
+    # @uxid routes/admin::_AIProvidersProxy.items
     def items(self):
         return self._data().items()
 
+    # @uxid routes/admin::_AIProvidersProxy.keys
     def keys(self):
         return self._data().keys()
 
+    # @uxid routes/admin::_AIProvidersProxy.values
     def values(self):
         return self._data().values()
 
+    # @uxid routes/admin::_AIProvidersProxy.__iter__
     def __iter__(self):
         return iter(self._data())
 
@@ -724,6 +747,7 @@ class _AIProvidersProxy:
 _AI_PROVIDERS = _AIProvidersProxy()
 
 
+# @uxid routes/admin::_parse_jsonc
 def _parse_jsonc(text: str) -> dict:
     """Parse JSONC into a dict — string-aware (services.vault implementation).
 
@@ -736,6 +760,7 @@ def _parse_jsonc(text: str) -> dict:
     return _vault_parse_jsonc(text)
 
 
+# @uxid routes/admin::_oc_config_read_path
 def _oc_config_read_path() -> Path | None:
     """The config path to read: rw mount first, then the ro Phase-1.5 view."""
     if _OPENCLAW_CONFIG_PATH.exists():
@@ -745,10 +770,12 @@ def _oc_config_read_path() -> Path | None:
     return None
 
 
+# @uxid routes/admin::_oc_config_writable
 def _oc_config_writable() -> bool:
     return _OPENCLAW_CONFIG_PATH.exists() and os.access(_OPENCLAW_CONFIG_PATH, os.W_OK)
 
 
+# @uxid routes/admin::_read_oc_config
 def _read_oc_config() -> dict:
     """Read the openclaw.json config file (rw mount or ro fallback)."""
     path = _oc_config_read_path()
@@ -761,6 +788,7 @@ def _read_oc_config() -> dict:
         return {}
 
 
+# @uxid routes/admin::_write_oc_config
 def _write_oc_config(config: dict):
     """Write openclaw.json IN PLACE (single write, same inode).
 
@@ -784,6 +812,7 @@ def _write_oc_config(config: dict):
         os.fsync(fh.fileno())
 
 
+# @uxid routes/admin::_mask_key
 def _mask_key(key: str) -> str:
     """Mask an API key for display: show first 6 and last 4 chars."""
     if not key or len(key) < 12:
@@ -796,6 +825,7 @@ def _mask_key(key: str) -> str:
 _OC_REDACTED = '__OPENCLAW_REDACTED__'
 
 
+# @uxid routes/admin::_get_effective_config
 def _get_effective_config() -> tuple[dict, str, str]:
     """Current openclaw config, gateway-first.
 
@@ -815,6 +845,7 @@ def _get_effective_config() -> tuple[dict, str, str]:
 
 
 @admin_bp.route('/api/admin/ai-config', methods=['GET'])
+# @uxid routes/admin::get_ai_config
 def get_ai_config():
     """
     Return the current AI model configuration + which API keys are set.
@@ -865,6 +896,7 @@ def get_ai_config():
     })
 
 
+# @uxid routes/admin::_build_ai_config_partial
 def _build_ai_config_partial(data: dict, config: dict) -> tuple[dict, list]:
     """Build a minimal deep-merge partial (config.patch shape) of ONLY the
     requested changes, against the current effective config. Returns
@@ -914,6 +946,7 @@ def _build_ai_config_partial(data: dict, config: dict) -> tuple[dict, list]:
     return partial, changes
 
 
+# @uxid routes/admin::_deep_merge
 def _deep_merge(dst: dict, src: dict) -> dict:
     for k, v in src.items():
         if isinstance(v, dict) and isinstance(dst.get(k), dict):
@@ -924,6 +957,7 @@ def _deep_merge(dst: dict, src: dict) -> dict:
 
 
 @admin_bp.route('/api/admin/ai-config', methods=['PUT'])
+# @uxid routes/admin::update_ai_config
 def update_ai_config():
     """
     Update AI model configuration and/or API keys.
@@ -1013,6 +1047,7 @@ def update_ai_config():
 # Agent Framework — gateway list + generic configure dispatch (WO-2.2)
 # ---------------------------------------------------------------------------
 
+# @uxid routes/admin::_active_gateway_id
 def _active_gateway_id() -> str | None:
     """The gateway_id of the active profile (adapter_config.gateway_id).
 
@@ -1031,6 +1066,7 @@ def _active_gateway_id() -> str | None:
     return None
 
 
+# @uxid routes/admin::_profiles_by_gateway
 def _profiles_by_gateway() -> dict:
     """Map gateway_id -> list of profile ids that select it (adapter_config)."""
     out: dict[str, list] = {}
@@ -1051,6 +1087,7 @@ def _profiles_by_gateway() -> dict:
 
 
 @admin_bp.route('/api/admin/gateways', methods=['GET'])
+# @uxid routes/admin::admin_gateways
 def admin_gateways():
     """List every registered gateway with the WO-2.1 rich contract + which
     profiles select it + the active gateway. Powers the Agent Framework tab."""
@@ -1066,6 +1103,7 @@ def admin_gateways():
 
 
 @admin_bp.route('/api/admin/gateways/<gateway_id>/configure', methods=['POST'])
+# @uxid routes/admin::admin_gateway_configure
 def admin_gateway_configure(gateway_id):
     """Dispatch a configuration change to a framework's configure() (WO-2.2)."""
     from services.gateway_manager import gateway_manager
@@ -1098,6 +1136,7 @@ def admin_gateway_configure(gateway_id):
 _TTS_FALLBACK_CONFIG_PATH = _PROJECT_ROOT / 'config' / 'tts-fallback.json'
 
 
+# @uxid routes/admin::_registered_tts_ids
 def _registered_tts_ids() -> set:
     """The set of registered TTS provider ids — the only valid chain members."""
     try:
@@ -1114,6 +1153,7 @@ def _registered_tts_ids() -> set:
 
 
 @admin_bp.route('/api/admin/tts-fallback', methods=['GET'])
+# @uxid routes/admin::get_tts_fallback
 def get_tts_fallback():
     """Return the current TTS fallback policy + the valid provider id set.
 
@@ -1130,6 +1170,7 @@ def get_tts_fallback():
 
 
 @admin_bp.route('/api/admin/tts-fallback', methods=['PUT'])
+# @uxid routes/admin::update_tts_fallback
 def update_tts_fallback():
     """Replace the TTS fallback policy (config/tts-fallback.json).
 
@@ -1191,12 +1232,14 @@ def update_tts_fallback():
 # explicit preview → apply → verify → ROLLBACK flow.
 # ---------------------------------------------------------------------------
 
+# @uxid routes/admin::_update_manager
 def _update_manager():
     from services.update_manager import UpdateManager
     return UpdateManager(_PROJECT_ROOT)
 
 
 @admin_bp.route('/api/admin/update/status', methods=['GET'])
+# @uxid routes/admin::admin_update_status
 def admin_update_status():
     """Current version + deployment mode. Cheap — reads version.json/package.json
     and detects deployment type; no git fetch, no network."""
@@ -1230,6 +1273,7 @@ def admin_update_status():
 
 
 @admin_bp.route('/api/admin/update/preview', methods=['GET'])
+# @uxid routes/admin::admin_update_preview
 def admin_update_preview():
     """Preview what an update WOULD change (git fetch + diff analysis, no
     mutation). Also reports which CLI agent / smart path would run + risk."""
@@ -1241,6 +1285,7 @@ def admin_update_preview():
 
 
 @admin_bp.route('/api/admin/update/verify', methods=['POST'])
+# @uxid routes/admin::admin_update_verify
 def admin_update_verify():
     """Run the post-update health checks (import app, parse routes, pip check).
     Read-only — safe to run any time to confirm the checkout is healthy."""
@@ -1252,6 +1297,7 @@ def admin_update_verify():
 
 
 @admin_bp.route('/api/admin/update/apply', methods=['POST'])
+# @uxid routes/admin::admin_update_apply
 def admin_update_apply():
     """Apply the intelligent update (analyse → agent/smart → verify → maybe
     rollback → schedule restart). Guarded by an explicit {"confirm": true} in the
@@ -1270,6 +1316,7 @@ def admin_update_apply():
 
 
 @admin_bp.route('/api/admin/update/rollback', methods=['POST'])
+# @uxid routes/admin::admin_update_rollback
 def admin_update_rollback():
     """Roll the checkout back to a prior commit (git reset --hard + restore any
     .pre-update backups). Requires an explicit {"target_commit": "<sha>"} — the
@@ -1299,6 +1346,7 @@ def admin_update_rollback():
 # ---------------------------------------------------------------------------
 
 @admin_bp.route('/api/admin/plugins/updates', methods=['GET'])
+# @uxid routes/admin::admin_plugins_updates
 def admin_plugins_updates():
     """Per-installed-plugin version diff vs the catalog/registry (update badges)."""
     try:
@@ -1312,6 +1360,7 @@ def admin_plugins_updates():
 
 
 @admin_bp.route('/api/admin/plugins/<plugin_id>/update', methods=['POST'])
+# @uxid routes/admin::admin_plugin_update
 def admin_plugin_update(plugin_id):
     """One-click update: soft-archive the current plugin dir + reinstall the
     catalog/registry version. Rolls back the archive on failure."""
@@ -1343,12 +1392,14 @@ def admin_plugin_update(plugin_id):
 # remove a contextual entry). List-entry edits, not file deletes.
 # ---------------------------------------------------------------------------
 
+# @uxid routes/admin::_greetings_path
 def _greetings_path():
     from routes.greetings import GREETINGS_PATH
     return GREETINGS_PATH
 
 
 @admin_bp.route('/api/admin/greetings/queue', methods=['POST'])
+# @uxid routes/admin::admin_greetings_queue
 def admin_greetings_queue():
     """Queue a one-shot 'next_greeting' used at the next session start."""
     from routes.greetings import _load, _save
@@ -1365,6 +1416,7 @@ def admin_greetings_queue():
 
 
 @admin_bp.route('/api/admin/greetings/remove-contextual', methods=['POST'])
+# @uxid routes/admin::admin_greetings_remove_contextual
 def admin_greetings_remove_contextual():
     """Remove one contextual greeting by exact text (config-list edit)."""
     from routes.greetings import _load, _save

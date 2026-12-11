@@ -32,6 +32,7 @@ from flask import g, jsonify, request
 
 logger = logging.getLogger(__name__)
 
+# @uxid services/agent_image_gate::DEFAULT_ROUTE_HINT
 DEFAULT_ROUTE_HINT = (
     'Images are made on the Mac lane, not by agents: send a mesh task to mac-claude@mesh '
     '(skill mac-image-gen: mesh-send --to mac-claude@mesh --kind task --subject '

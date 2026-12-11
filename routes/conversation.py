@@ -68,6 +68,7 @@ MAX_HISTORY_MESSAGES = 20
 _MAX_COMPANY_SYSTEM_TAG_LEN = 299
 
 
+# @uxid routes/conversation::build_company_system_tag
 def build_company_system_tag() -> str:
     """Build the compact (<300 chars) tenant-only [COMPANY_SYSTEM: ...] context tag.
 
@@ -85,6 +86,7 @@ def build_company_system_tag() -> str:
     except Exception:
         sections = []
     sections_str = ','.join(sections) if sections else 'none'
+    # @uxid routes/conversation::build_company_system_tag.tag
     tag = (
         f'[COMPANY_SYSTEM: sdk=/jb/v1/jb.js api=/api/biz/v1 sections={sections_str} '
         f'- business pages MUST use /jb/v1/jb.js; NEVER localStorage for state; '
@@ -122,6 +124,7 @@ _PROMPTS_DIR = Path(__file__).parent.parent / 'prompts'
 _VOICE_PROMPT_FILE = _PROMPTS_DIR / 'voice-system-prompt.md'
 
 
+# @uxid routes/conversation::_load_voice_system_prompt
 def _load_voice_system_prompt() -> str:
     """Load voice-system-prompt.md, stripping # comment lines. Hot-reloads every call.
     Falls back to _VOICE_INSTRUCTIONS if the file is missing or unreadable."""
@@ -158,6 +161,7 @@ def _load_voice_system_prompt() -> str:
 # same voice with no marker. It cannot observe its own tools or the work already
 # done, so it must not make claims about either. Statements about the SUBJECT are
 # still fine; statements about ITSELF are not.
+# @uxid routes/conversation::_FALLBACK_DEGRADED_ADDENDUM
 _FALLBACK_DEGRADED_ADDENDUM = (
     " [DEGRADED-MODE NOTICE — overrides any instruction above that conflicts: "
     "You are answering from a reduced fallback path. The main session that holds "
@@ -177,6 +181,7 @@ _FALLBACK_DEGRADED_ADDENDUM = (
 )
 
 
+# @uxid routes/conversation::_fallback_system_prompt
 def _fallback_system_prompt() -> str:
     """Agent voice prompt + the degraded-mode addendum.
 
@@ -184,6 +189,7 @@ def _fallback_system_prompt() -> str:
     Appended last so it wins on conflict with anything earlier in the prompt.
     """
     return _load_voice_system_prompt() + _FALLBACK_DEGRADED_ADDENDUM
+# @uxid routes/conversation::_VOICE_INSTRUCTIONS
 _VOICE_INSTRUCTIONS = (
     "[OPENVOICEUI SYSTEM INSTRUCTIONS: "
 
@@ -399,6 +405,7 @@ _VOICE_INSTRUCTIONS = (
 #: session start by this exact text (SESSION_START_MARK in its gateway.py, first 200
 #: chars after the context tags) — keep the two in sync or that lane stops greeting.
 _SESSION_START_MARK = "A new voice session has just started."
+# @uxid routes/conversation::_SESSION_START_BRIEF_KNOWN
 _SESSION_START_BRIEF_KNOWN = (
     _SESSION_START_MARK + " {speaker} just opened it and is listening right now. "
     "Greet {speaker} by name as their own agent, in ONE or TWO short spoken sentences. "
@@ -411,6 +418,7 @@ _SESSION_START_BRIEF_KNOWN = (
     "a generic 'how can I help'. Never invent a fact: if nothing is pending, say something "
     "true and current instead. Spoken words only, no markdown, no tags."
 )
+# @uxid routes/conversation::_SESSION_START_BRIEF_UNKNOWN
 _SESSION_START_BRIEF_UNKNOWN = (
     _SESSION_START_MARK + " Someone just opened it on this account and is "
     "listening right now. You do NOT know who is speaking: do not address anyone by name and "
@@ -423,6 +431,7 @@ _SESSION_START_BRIEF_UNKNOWN = (
 )
 
 
+# @uxid routes/conversation::_session_start_speaker
 def _session_start_speaker(face_name: str = '', current_user_name: str = '') -> str:
     """Who the greeting is for: the face on camera, else the signed-in Clerk user."""
     for n in (face_name, current_user_name):
@@ -432,6 +441,7 @@ def _session_start_speaker(face_name: str = '', current_user_name: str = '') -> 
     return ''
 
 
+# @uxid routes/conversation::_build_session_start_message
 def _build_session_start_message(face_name: str = '', current_user_name: str = '',
                                  profile_greeting: str = '',
                                  persona_prompt: str = '') -> str:
@@ -449,6 +459,7 @@ def _build_session_start_message(face_name: str = '', current_user_name: str = '
     hint = ''
     pg = (profile_greeting or '').strip()
     if pg:
+        # @uxid routes/conversation::_build_session_start_message.hint
         hint = (
             f' Style hint from this agent\'s profile, for tone only: "{pg}". Do NOT say it '
             f'word for word and do not open with it; write your own greeting.'
@@ -477,12 +488,14 @@ def _build_session_start_message(face_name: str = '', current_user_name: str = '
     return _SESSION_START_BRIEF_UNKNOWN + hint
 
 
+# @uxid routes/conversation::_is_vision_request
 def _is_vision_request(msg: str) -> bool:
     """Return True if the user message looks like a request to use the camera/vision."""
     lower = msg.lower()
     return any(kw in lower for kw in _VISION_KEYWORDS)
 
 
+# @uxid routes/conversation::_cap_list
 def _cap_list(items, max_chars=2000, label="items"):
     """Join items with ', ' but cap at max_chars. Add '... and N more' if truncated."""
     if not items:
@@ -508,6 +521,7 @@ def _cap_list(items, max_chars=2000, label="items"):
 _db_write_queue: queue.Queue = queue.Queue()
 
 
+# @uxid routes/conversation::_db_writer_loop
 def _db_writer_loop():
     """Background daemon that drains _db_write_queue and writes to SQLite.
 
@@ -545,6 +559,7 @@ _db_writer_thread = threading.Thread(
 _db_writer_thread.start()
 
 
+# @uxid routes/conversation::_flush_db_writes
 def _flush_db_writes(timeout: float = 5.0) -> None:
     """Block until all queued DB writes are processed.  For use in tests."""
     _db_write_queue.join()
@@ -567,6 +582,7 @@ def _flush_db_writes(timeout: float = 5.0) -> None:
 # what must be drained before the generator returns. The text_done path
 # already drains `_tts_pending` synchronously and resets it to [] afterward,
 # so calling this there is a no-op.
+# @uxid routes/conversation::drain_pending_tts_on_exit
 def drain_pending_tts_on_exit(tts_pending, chunks_sent, audio_event_fn, error_event_fn,
                                cap_seconds=15, log=None):
     """Wait up to cap_seconds (one wall-clock budget shared across every
@@ -624,6 +640,7 @@ _music_names_lock = threading.Lock()
 _MUSIC_NAMES_TTL_SECONDS: float = 10.0
 
 
+# @uxid routes/conversation::_cached_music_names
 def _cached_music_names(playlist: str) -> list[str]:
     """Track display-names for `playlist`, cached for _MUSIC_NAMES_TTL_SECONDS.
     Fail-soft: any error returns []. Used only by the per-turn context build."""
@@ -692,11 +709,13 @@ _CTX_STATIC_CACHE_MAX = 300         # prune guard for the in-process cache
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/conversation::_save_session_counter
 def _save_session_counter(counter: int) -> None:
     with open(VOICE_SESSION_FILE, 'w') as f:
         f.write(str(counter))
 
 
+# @uxid routes/conversation::get_voice_session_key
 def get_voice_session_key() -> str:
     """Return the current voice session key.
 
@@ -731,6 +750,7 @@ def get_voice_session_key() -> str:
     return _session_key_cache
 
 
+# @uxid routes/conversation::bump_voice_session
 def bump_voice_session() -> str:
     """Increment the session counter and invalidate the cache so the key
     is re-read from GATEWAY_SESSION_KEY on next call.
@@ -802,6 +822,7 @@ _RECOVERY_PRIME_MAX_AGE_S: float = 1800.0  # 30 min
 _recent_steer_by_session: dict = {}
 
 
+# @uxid routes/conversation::record_recent_steer
 def record_recent_steer(session_key: str, message: str) -> None:
     """Record that a steer was just injected into ``session_key``.
 
@@ -813,6 +834,7 @@ def record_recent_steer(session_key: str, message: str) -> None:
     _recent_steer_by_session[session_key] = (time.time(), message)
 
 
+# @uxid routes/conversation::consume_recent_steer
 def consume_recent_steer(session_key: str, max_age_s: float = 30.0) -> str | None:
     """Return and clear the most recent steer for ``session_key`` if it is
     younger than ``max_age_s``. Returns ``None`` if there is no recent steer.
@@ -828,6 +850,7 @@ def consume_recent_steer(session_key: str, max_age_s: float = 30.0) -> str | Non
     return msg
 
 
+# @uxid routes/conversation::_build_recovery_prime
 def _build_recovery_prime(max_turns: int = 6, window_minutes: int = 120) -> str | None:
     """Build a compressed history summary from the most recent DB turns so a
     fresh recovery session doesn't lose context.
@@ -906,6 +929,7 @@ def _build_recovery_prime(max_turns: int = 6, window_minutes: int = 120) -> str 
         return None
 
 
+# @uxid routes/conversation::_with_recent_history
 def _with_recent_history(fallback_msg: str) -> str:
     """Prepend recent conversation turns to a Z.AI-direct fallback message.
 
@@ -925,6 +949,7 @@ def _with_recent_history(fallback_msg: str) -> str:
     return fallback_msg
 
 
+# @uxid routes/conversation::consume_recovery_prime
 def consume_recovery_prime() -> str | None:
     """Return the recovery context prime once and clear it.
     Discards primes older than :data:`_RECOVERY_PRIME_MAX_AGE_S` — a prime
@@ -942,6 +967,7 @@ def consume_recovery_prime() -> str | None:
     return p
 
 
+# @uxid routes/conversation::restore_recovery_prime
 def restore_recovery_prime(prime: str | None) -> None:
     """Re-arm a consumed recovery prime after the turn that carried it FAILED
     (empty response / gateway error / stream timeout).
@@ -963,6 +989,7 @@ def restore_recovery_prime(prime: str | None) -> None:
         logger.info(f'### Recovery prime re-armed after failed delivery ({len(prime)} chars)')
 
 
+# @uxid routes/conversation::mark_recovery_success
 def mark_recovery_success() -> None:
     """Record that the current recovery session produced a real response.
     A successful recovery session is the new stable session (sticky-recovery
@@ -978,6 +1005,7 @@ def mark_recovery_success() -> None:
         )
 
 
+# @uxid routes/conversation::_enter_session_recovery
 def _enter_session_recovery():
     """Switch to a temporary recovery session key after double-empty.
     Openclaw will create a fresh session for this key, escaping the
@@ -1032,6 +1060,7 @@ def _enter_session_recovery():
     )
 
 
+# @uxid routes/conversation::_exit_session_recovery
 def _exit_session_recovery():
     """Clear the recovery key after a successful response.
     Next request goes back to the stable key (cache-warm path).
@@ -1061,6 +1090,7 @@ def _exit_session_recovery():
 _RECOVERY_IDLE_TIMEOUT_S: float = 600.0
 
 
+# @uxid routes/conversation::bump_recovery_activity
 def bump_recovery_activity() -> None:
     """Called when we see proof-of-life on the recovery session — reset the
     idle timer so a productive multi-tool recovery turn doesn't get kicked
@@ -1076,6 +1106,7 @@ def bump_recovery_activity() -> None:
         _recovery_last_activity_at = time.time()
 
 
+# @uxid routes/conversation::_check_recovery_timeout
 def _check_recovery_timeout():
     """Auto-clear STUCK recovery keys — i.e. recovery sessions that never
     produced a single successful response and have been idle longer than
@@ -1113,6 +1144,7 @@ def _check_recovery_timeout():
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/conversation::_notify_brain
 def _notify_brain(event_type: str, **data) -> None:
     """Append an event to the Brain events file for context tracking."""
     try:
@@ -1130,6 +1162,7 @@ def _notify_brain(event_type: str, **data) -> None:
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/conversation::log_conversation
 def log_conversation(role: str, message: str, session_id: str = 'default',
                      tts_provider: str = None, voice: str = None) -> None:
     """Log a single conversation turn to the database (non-blocking).
@@ -1150,6 +1183,7 @@ def log_conversation(role: str, message: str, session_id: str = 'default',
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/conversation::log_metrics
 def log_metrics(metrics: dict) -> None:
     """Log conversation timing metrics to SQLite + journalctl (non-blocking).
 
@@ -1200,6 +1234,7 @@ def log_metrics(metrics: dict) -> None:
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/conversation::extract_tts_sentence
 def extract_tts_sentence(text, min_len=40):
     """Return (sentence, remainder) at the first sentence boundary at or after
     min_len chars of a STREAMING buffer, or (None, text) when there is none yet.
@@ -1223,6 +1258,7 @@ def extract_tts_sentence(text, min_len=40):
     return None, text
 
 
+# @uxid routes/conversation::_truncate_at_sentence
 def _truncate_at_sentence(text: str, max_chars: int) -> str:
     """Truncate text at the nearest sentence boundary at or before max_chars.
     Falls back to hard truncation if no boundary is found."""
@@ -1236,6 +1272,7 @@ def _truncate_at_sentence(text: str, max_chars: int) -> str:
     return chunk.strip()
 
 
+# @uxid routes/conversation::normalize_action_tags
 def normalize_action_tags(text: str) -> str:
     """Normalize whitespace inside action-tag brackets.
 
@@ -1287,6 +1324,7 @@ PROMISE_RE = re.compile(
 )
 
 
+# @uxid routes/conversation::gateway_reports_tools
 def gateway_reports_tools(gateway_id) -> bool:
     """True only for the OpenClaw gateway, the one gateway that reports tool_count.
     A plugin gateway (comms-brain, hermes, ...) always reports 0 tools, so the
@@ -1297,6 +1335,7 @@ def gateway_reports_tools(gateway_id) -> bool:
     return gateway_id in (None, 'openclaw')
 
 
+# @uxid routes/conversation::is_degenerate_reply
 def is_degenerate_reply(text):
     """True for a bare "NO" / "YES" (optional trailing . ! ?) reply: broken-LLM
     output, never a real answer. ONE predicate shared by the in-stream
@@ -1305,6 +1344,7 @@ def is_degenerate_reply(text):
     return (text or '').strip().upper().rstrip('.!?') in ('NO', 'YES')
 
 
+# @uxid routes/conversation::is_uncommitted_promise
 def is_uncommitted_promise(text, tool_count, llm_ms):
     """True when a reply promised work it did not do: it says "I'll / let me <verb>",
     called ZERO tools, carried no work-doing action tag, took >1s (instant
@@ -1351,6 +1391,7 @@ _STREAM_RELAY_ABORT_WINDOW_S = 30   # disconnect is noticed at the next write (h
 _last_user_abort_ts = 0.0
 
 
+# @uxid routes/conversation::_offline_relay_text
 def _offline_relay_text(evt):
     """The completed final reply carried by a text_done event, or None when the
     event must not be relayed (partial / error / deferred / empty / system)."""
@@ -1366,12 +1407,14 @@ def _offline_relay_text(evt):
     return text
 
 
+# @uxid routes/conversation::_tool_start_count
 def _tool_start_count(actions):
     """Tool calls in a turn's actions, counted exactly as metrics['tool_count']."""
     return sum(1 for a in (actions or [])
                if isinstance(a, dict) and a.get('type') == 'tool' and a.get('phase') == 'start')
 
 
+# @uxid routes/conversation::_stream_offline_relay
 def _stream_offline_relay(event_queue, done_evt, *, gateway_id, agent_id,
                           session_key, run_id, t_request_start, t_disconnect,
                           t_llm_start=None, done_llm_ms=None):
@@ -1433,11 +1476,13 @@ def _stream_offline_relay(event_queue, done_evt, *, gateway_id, agent_id,
         logger.warning(f'### stream-offline-relay: delivery failed ({run_id}): {e}')
 
 
+# @uxid routes/conversation::_start_stream_offline_relay
 def _start_stream_offline_relay(**kwargs):
     threading.Thread(target=_stream_offline_relay, kwargs=kwargs,
                      name='stream-offline-relay', daemon=True).start()
 
 
+# @uxid routes/conversation::strip_canvas_action_tags
 def strip_canvas_action_tags(text: str) -> str:
     """Strip [CANVAS_ACTION:{...JSON...}] tags via a brace walker.
 
@@ -1494,6 +1539,7 @@ def strip_canvas_action_tags(text: str) -> str:
     return ''.join(out)
 
 
+# @uxid routes/conversation::clean_for_tts
 def clean_for_tts(text: str, keep_voice_tags: bool = False) -> str:
     """Remove markdown, reasoning tokens, and non-speech characters for TTS.
 
@@ -1657,6 +1703,7 @@ def clean_for_tts(text: str, keep_voice_tags: bool = False) -> str:
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/conversation::get_supertonic_for_voice
 def get_supertonic_for_voice(voice_style: str):
     """Get Supertonic provider (voice_style ignored — unified provider)."""
     return get_provider('supertonic')
@@ -1673,6 +1720,7 @@ conversation_bp = Blueprint('conversation', __name__)
 
 
 @conversation_bp.route('/api/conversation', methods=['POST'])
+# @uxid routes/conversation::conversation
 def conversation():
     """
     Handle voice conversation flow.
@@ -1702,6 +1750,7 @@ def conversation():
         }), 500
 
 
+# @uxid routes/conversation::_conversation_inner
 def _conversation_inner():
     global _consecutive_empty_responses
 
@@ -2598,12 +2647,14 @@ def _conversation_inner():
                 # full episode-style cold-open ramble — 2026-07-14.)
                 _bit_style = (_pconf.get('greeting_bit_style') or '').strip()
                 if not _bit_style:
+                    # @uxid routes/conversation::_conversation_inner._bit_style
                     _bit_style = (
                         "Give a genuinely funny, in-character wake-up greeting — 2 to 3 "
                         "sentences, about 40 words MAX (it's spoken aloud, so keep it punchy — "
                         "no long monologue). Ramble a little into ONE quick tangent, then greet "
                         "them. Spoken only, no markdown, no stage directions."
                     )
+                # @uxid routes/conversation::_conversation_inner._persona_greeting_prompt
                 _persona_greeting_prompt = (
                     f"{_persona}\n\n"
                     f"A new voice session just started — someone woke you up. {_bit_style} "
@@ -2643,6 +2694,7 @@ def _conversation_inner():
                 if _pending_titles:
                     _titles_str = ', '.join(f'"{t}"' for t in _pending_titles)
                     _play_tag = _pending_titles[0]  # most recent — what "yeah/play it" refers to
+                    # @uxid routes/conversation::_conversation_inner._suno_prefix
                     _suno_prefix = (
                         f'[SYSTEM: Suno just finished generating {_titles_str} and they are now '
                         f'loaded in the Generated playlist. If the user is asking to play the song '
@@ -2679,6 +2731,7 @@ def _conversation_inner():
             try:
                 _gw = gateway_manager.get(gateway_id)
                 if _gw and hasattr(_gw, 'consume_reconnection') and _gw.consume_reconnection():
+                    # @uxid routes/conversation::_conversation_inner._recovery_prefix
                     _recovery_prefix = (
                         '[SYSTEM: The connection was briefly interrupted (server restart). '
                         'Briefly acknowledge this to the user before responding to their message.]\n\n'
@@ -3450,6 +3503,7 @@ def _conversation_inner():
                                 # Preserve partial text as a TTS sentence so the
                                 # user hears the assistant's intent while the
                                 # follow-up tool turn runs
+                                # @uxid routes/conversation::_conversation_inner.stream_response._continue_msg
                                 _continue_msg = (
                                     '[SYSTEM: You said you would do something ("'
                                     + full_response.strip()[:160]
@@ -3599,6 +3653,7 @@ def _conversation_inner():
                                     _retry_msg = _recovery_prefix + _retry_msg
                                 if _recovery_prime:
                                     _retry_msg = _recovery_prime + _retry_msg
+                                # @uxid routes/conversation::_conversation_inner.stream_response._retry_msg
                                 _retry_msg = _retry_msg + (
                                     '\n\n[SYSTEM: Your previous attempt at this message '
                                     'produced no spoken text. Respond now with a normal, '
@@ -4351,6 +4406,7 @@ def _conversation_inner():
 
 
 @conversation_bp.route('/api/conversation/abort', methods=['POST'])
+# @uxid routes/conversation::conversation_abort
 def conversation_abort():
     """Abort the active agent run for the current voice session.
 
@@ -4387,6 +4443,7 @@ def conversation_abort():
 
 
 @conversation_bp.route('/api/conversation/steer', methods=['POST'])
+# @uxid routes/conversation::conversation_steer
 def conversation_steer():
     """Inject a user message into the active agent run (steer mode).
 
@@ -4445,6 +4502,7 @@ def conversation_steer():
 
 
 @conversation_bp.route('/api/conversation/interject', methods=['POST'])
+# @uxid routes/conversation::conversation_interject
 def conversation_interject():
     """Smart message routing during active agent runs.
 
@@ -4594,6 +4652,7 @@ def conversation_interject():
 
 
 @conversation_bp.route('/api/conversation/reset', methods=['POST'])
+# @uxid routes/conversation::conversation_reset
 def conversation_reset():
     """Clear in-process conversation history for a session."""
     body = request.get_json() or {}
@@ -4622,6 +4681,7 @@ def conversation_reset():
 # served by server.py's canonical soft/hard handler. Both remain reachable; the
 # deep openclaw-file clear is opt-in via the new path.
 @conversation_bp.route('/api/session/reset-openclaw', methods=['POST'])
+# @uxid routes/conversation::session_reset
 def session_reset():
     """Clear the corrupted openclaw session state and return a fresh session key.
     Deep reset (opt-in): clears the openclaw session JSONL file so orphaned
@@ -4658,6 +4718,7 @@ def session_reset():
 
 
 @conversation_bp.route('/api/tts/providers', methods=['GET'])
+# @uxid routes/conversation::tts_providers_list
 def tts_providers_list():
     """List all available TTS providers with metadata."""
     try:
@@ -4686,6 +4747,7 @@ def tts_providers_list():
 # caller point the default at something that will fail on first /generate.
 
 @conversation_bp.route('/api/tts/default-provider', methods=['PUT', 'POST'])
+# @uxid routes/conversation::tts_set_default_provider
 def tts_set_default_provider():
     """Set the default TTS provider written into providers_config.json.
 
@@ -4770,6 +4832,7 @@ def tts_set_default_provider():
 # valid voice we know about from /api/tts/voices).
 
 @conversation_bp.route('/api/tts/default-voice', methods=['PUT', 'POST'])
+# @uxid routes/conversation::tts_set_default_voice
 def tts_set_default_voice():
     """Set the default voice for a given TTS provider.
 
@@ -4838,6 +4901,7 @@ def tts_set_default_voice():
 
 
 @conversation_bp.route('/api/tts/generate', methods=['POST'])
+# @uxid routes/conversation::tts_generate
 def tts_generate():
     """
     Generate speech from text using the specified TTS provider.
@@ -4959,6 +5023,7 @@ _CLONE_ERROR_HTTP = {
 _CLONE_BUSY_RETRY_AFTER_S = 30
 
 
+# @uxid routes/conversation::_clone_error_response
 def _clone_error_response(err, provider_id):
     """JSON error for a typed CloneError. ``error`` stays a plain string so
     existing callers (voice-studio reads resp.text) keep working."""
@@ -4978,6 +5043,7 @@ def _clone_error_response(err, provider_id):
     return resp
 
 
+# @uxid routes/conversation::_public_upload_url
 def _public_upload_url(rel: str) -> str:
     """A link to /uploads/<rel> that an OUTSIDE service (fal.ai) can fetch.
 
@@ -5003,6 +5069,7 @@ def _public_upload_url(rel: str) -> str:
 
 
 @conversation_bp.route('/api/tts/clone', methods=['POST'])
+# @uxid routes/conversation::tts_clone_voice
 def tts_clone_voice():
     """
     Clone a voice from an audio sample.
@@ -5197,6 +5264,7 @@ def tts_clone_voice():
 
 
 @conversation_bp.route('/api/tts/voices', methods=['GET'])
+# @uxid routes/conversation::tts_voices_list
 def tts_voices_list():
     """List all available voices across all providers, including cloned voices."""
     try:
@@ -5224,6 +5292,7 @@ def tts_voices_list():
 
 
 @conversation_bp.route('/api/tts/voices/<voice_id>', methods=['DELETE'])
+# @uxid routes/conversation::tts_delete_voice
 def tts_delete_voice(voice_id):
     """Retire a cloned voice embedding (renamed, not deleted)."""
     try:
@@ -5259,6 +5328,7 @@ def tts_delete_voice(voice_id):
 
 
 @conversation_bp.route('/api/supertonic-tts', methods=['POST'])
+# @uxid routes/conversation::supertonic_tts_endpoint
 def supertonic_tts_endpoint():
     """
     Generate speech via Supertonic TTS (deprecated — prefer /api/tts/generate).
@@ -5331,6 +5401,7 @@ _PREVIEW_TEXT = "Hello! This is a preview of the selected voice."
 
 
 @conversation_bp.route('/api/tts/preview', methods=['POST'])
+# @uxid routes/conversation::tts_preview
 def tts_preview():
     """
     Generate a short audio preview for a given TTS voice.
@@ -5387,6 +5458,7 @@ def tts_preview():
 
 
 @conversation_bp.route('/api/stt-events', methods=['POST'])
+# @uxid routes/conversation::stt_events
 def stt_events():
     """Receive STT error/status events from the browser.
     Logs them in a format the session monitor can parse from container stdout.
@@ -5407,6 +5479,7 @@ def stt_events():
         return jsonify({'ok': False}), 500
 
 
+# @uxid routes/conversation::_suno_failure_prefix
 def _suno_failure_prefix() -> str:
     """SUNO-REJECT-SURFACED (2026-09-29). Consume routes.suno.failed_songs_queue ONCE and
     return a [SYSTEM] prefix for the next real user turn ('' when nothing failed).

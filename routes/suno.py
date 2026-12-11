@@ -93,6 +93,7 @@ PROVIDER_RECEIPTS_DIR = Path(os.environ.get(
 _RECEIPT_TENANT = os.environ.get('JAMBOT_TENANT') or os.environ.get('HOST_TENANT', '') or 'unknown'
 
 
+# @uxid routes/suno::_provider_receipt
 def _provider_receipt(op: str, units: str = '1') -> None:
     """Append one {ts,provider,tenant,op,units} receipt row — fire-and-forget."""
     try:
@@ -114,6 +115,7 @@ def _provider_receipt(op: str, units: str = '1') -> None:
         pass
 
 
+# @uxid routes/suno::_task_log
 def _task_log(event: str, **fields) -> None:
     """Durable append-only Suno task ledger — generated_music/suno-task-log.jsonl.
 
@@ -135,6 +137,7 @@ def _task_log(event: str, **fields) -> None:
         pass
 
 
+# @uxid routes/suno::_schedule_lyrics_fetch
 def _schedule_lyrics_fetch(task_id: str, audio_id: str, filename: str, lyrics: str = '',
                            instrumental: bool = False, kind: str = 'song') -> None:
     """LYRICS-AT-GENERATION (2026-10-12): pull Suno word timings ONCE, the moment a song
@@ -168,6 +171,7 @@ _GENERATION_ACTIONS = frozenset({
 _FAILED_QUEUE_MAX = 10
 
 
+# @uxid routes/suno::_record_submit_rejection
 def _record_submit_rejection(kind: str, reason: str, title: str = '', brand: str = '',
                              prompt: str = '') -> None:
     """Queue a submit-time refusal for the agent's next turn + write a durable task-log row."""
@@ -188,6 +192,7 @@ def _record_submit_rejection(kind: str, reason: str, title: str = '', brand: str
     logger.warning(f'Suno {kind} refused at submit: {reason[:200]}')
 
 
+# @uxid routes/suno::_surface_submit_rejection
 def _surface_submit_rejection(response):
     try:
         if request.path != '/api/suno':
@@ -243,6 +248,7 @@ JINGLE_STYLE_PRESETS = {
 _JINGLE_GENDER_WORD = {'m': 'male', 'f': 'female'}
 
 
+# @uxid routes/suno::_is_safe_download_url
 def _is_safe_download_url(url: str) -> bool:
     """Reject URLs that point to private/reserved IP ranges (SSRF protection)."""
     try:
@@ -275,6 +281,7 @@ suno_bp.after_request(_surface_submit_rejection)   # SUNO-REJECT-SURFACED — se
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/suno::_load_generated_metadata
 def _load_generated_metadata() -> dict:
     if GENERATED_METADATA_FILE.exists():
         try:
@@ -285,6 +292,7 @@ def _load_generated_metadata() -> dict:
     return {}
 
 
+# @uxid routes/suno::_save_generated_metadata
 def _save_generated_metadata(metadata: dict) -> None:
     """Persist generated music metadata (atomic write)."""
     # random O_EXCL temp + rename (generated_music/ is agent-writable; the fixed '.tmp'
@@ -292,6 +300,7 @@ def _save_generated_metadata(metadata: dict) -> None:
     Anchored(GENERATED_MUSIC_DIR, GENERATED_METADATA_FILE).atomic_write_text(json.dumps(metadata, indent=2))
 
 
+# @uxid routes/suno::_add_song_to_metadata
 def _add_song_to_metadata(filename: str, title: str, prompt: str, style: str,
                           duration: float = 0, song_id: str = '',
                           kind: str = 'song', extra: dict = None,
@@ -346,12 +355,14 @@ def _add_song_to_metadata(filename: str, title: str, prompt: str, style: str,
         pass
 
 
+# @uxid routes/suno::_is_uuid
 def _is_uuid(s: str) -> bool:
     """Check if string looks like a UUID (hex-hex-hex-hex-hex pattern)."""
     import re
     return bool(re.match(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', s.strip(), re.IGNORECASE))
 
 
+# @uxid routes/suno::_slugify_title
 def _slugify_title(title: str) -> str:
     """Convert a song title to a safe filename slug (no extension)."""
     import re
@@ -366,6 +377,7 @@ def _slugify_title(title: str) -> str:
     return s[:80] or 'generated-track'
 
 
+# @uxid routes/suno::_unique_filename
 def _unique_filename(directory: Path, base: str, ext: str = '.mp3') -> str:
     """Return a unique filename in directory, appending -2, -3, etc. if needed."""
     candidate = f'{base}{ext}'
@@ -377,6 +389,7 @@ def _unique_filename(directory: Path, base: str, ext: str = '.mp3') -> str:
     return f'{base}-{counter}{ext}'
 
 
+# @uxid routes/suno::_guess_genre
 def _guess_genre(text: str) -> str:
     """Rough genre guess from prompt keywords."""
     if not text:
@@ -408,6 +421,7 @@ _CLIENT_REFUSED_ACTIONS = frozenset({
 
 
 @suno_bp.route('/api/suno', methods=['GET', 'POST'])
+# @uxid routes/suno::handle_suno
 def handle_suno():
     """
     Unified Suno endpoint.
@@ -545,6 +559,7 @@ def handle_suno():
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/suno::_action_list
 def _action_list():
     """Return all generated songs with metadata."""
     metadata = _load_generated_metadata()
@@ -575,6 +590,7 @@ def _action_list():
     })
 
 
+# @uxid routes/suno::_action_generate
 def _action_generate(_q, body: dict):
     """Submit a song generation job to Suno API."""
     prompt = _q('prompt') or body.get('prompt', '')
@@ -715,6 +731,7 @@ def _action_generate(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_sfx
 def _action_sfx(_q, body: dict):
     """Generate a short non-vocal sound effect / ambient stinger.
 
@@ -836,6 +853,7 @@ def _action_sfx(_q, body: dict):
 # is ~4 generations per usable jingle. We tell the truth and OFFER.
 JINGLE_TARGET_MAX_S = 20.0
 
+# @uxid routes/suno::_jingle_length_note
 def _jingle_length_note(kind: str, duration, title: str) -> str:
     """Return '' when the clip is a usable jingle, else an honest note + retry offer."""
     if kind != 'jingle':
@@ -850,6 +868,7 @@ def _jingle_length_note(kind: str, duration, title: str) -> str:
             f" you asked for. Suno doesn't always hit an exact length — it's a bit of a"
             f" lottery on short clips. Want me to try again?")
 
+# @uxid routes/suno::_action_jingle
 def _action_jingle(_q, body: dict):
     """Generate a 10-15 second vocal-logo jingle of a brand name.
 
@@ -1004,6 +1023,7 @@ def _action_jingle(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_list_jingles
 def _action_list_jingles():
     """Return only generations tagged kind=jingle, newest first."""
     metadata = _load_generated_metadata()
@@ -1035,6 +1055,7 @@ def _action_list_jingles():
     })
 
 
+# @uxid routes/suno::_action_status
 def _action_status(job_id: str):
     """Poll generation status; downloads song when Suno reports SUCCESS."""
     if not job_id:
@@ -1282,6 +1303,7 @@ def _action_status(job_id: str):
     })
 
 
+# @uxid routes/suno::_action_credits
 def _action_credits():
     """Check remaining Suno API credits."""
     try:
@@ -1331,10 +1353,12 @@ _PUBLIC_BASE_URL = (
 ).rstrip('/')
 
 
+# @uxid routes/suno::_suno_headers
 def _suno_headers() -> dict:
     return {'Authorization': f'Bearer {SUNO_API_KEY}', 'Content-Type': 'application/json'}
 
 
+# @uxid routes/suno::_resolve_song
 def _resolve_song(_q, body: dict) -> dict:
     """Resolve a song reference from request params into a normalized dict.
 
@@ -1381,6 +1405,7 @@ def _resolve_song(_q, body: dict) -> dict:
     }
 
 
+# @uxid routes/suno::_submit_suno_job
 def _submit_suno_job(endpoint: str, request_body: dict, kind: str,
                      job_extra: dict = None, op: str = None,
                      est_seconds: int = 60, response_msg: str = None):
@@ -1441,6 +1466,7 @@ def _submit_suno_job(endpoint: str, request_body: dict, kind: str,
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_extend
 def _action_extend(_q, body: dict):
     """Extend/continue an existing song. POST /api/v1/generate/extend."""
     src = _resolve_song(_q, body)
@@ -1481,6 +1507,7 @@ def _action_extend(_q, body: dict):
     )
 
 
+# @uxid routes/suno::_action_cover
 def _action_cover(_q, body: dict):
     """Generate a cover/remix in a new style. POST /api/v1/generate/upload-cover."""
     src = _resolve_song(_q, body)
@@ -1518,6 +1545,7 @@ def _action_cover(_q, body: dict):
     )
 
 
+# @uxid routes/suno::_action_add_vocals
 def _action_add_vocals(_q, body: dict):
     """Add vocals to an instrumental track. POST /api/v1/generate/add-vocals."""
     src = _resolve_song(_q, body)
@@ -1551,6 +1579,7 @@ def _action_add_vocals(_q, body: dict):
     )
 
 
+# @uxid routes/suno::_action_add_instrumental
 def _action_add_instrumental(_q, body: dict):
     """Generate an instrumental backing for an a-cappella/vocal track.
     POST /api/v1/generate/add-instrumental."""
@@ -1578,6 +1607,7 @@ def _action_add_instrumental(_q, body: dict):
     )
 
 
+# @uxid routes/suno::_action_replace_section
 def _action_replace_section(_q, body: dict):
     """Replace a section of a song. POST /api/v1/generate/replace-section."""
     src = _resolve_song(_q, body)
@@ -1618,6 +1648,7 @@ def _action_replace_section(_q, body: dict):
     )
 
 
+# @uxid routes/suno::_action_generate_lyrics
 def _action_generate_lyrics(_q, body: dict):
     """Generate lyrics from a prompt. POST /api/v1/lyrics.
 
@@ -1671,6 +1702,7 @@ def _action_generate_lyrics(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_timestamped_lyrics
 def _action_timestamped_lyrics(_q, body: dict):
     """Get timestamped (per-word) lyrics for an existing track.
     POST /api/v1/generate/get-timestamped-lyrics."""
@@ -1705,6 +1737,7 @@ def _action_timestamped_lyrics(_q, body: dict):
         return _paid_timestamped_lyrics(task_id, audio_id, src, _log)
 
 
+# @uxid routes/suno::_paid_timestamped_lyrics
 def _paid_timestamped_lyrics(task_id: str, audio_id: str, src: dict, _log: dict):
     """The ONE paid explicit fetch. Caller holds suno_lyrics.audio_lock(audio_id)."""
     try:
@@ -1739,6 +1772,7 @@ def _paid_timestamped_lyrics(task_id: str, audio_id: str, src: dict, _log: dict)
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_wav_convert
 def _action_wav_convert(_q, body: dict):
     """Convert an existing track to lossless WAV. POST /api/v1/wav/generate."""
     src = _resolve_song(_q, body)
@@ -1779,16 +1813,19 @@ _stem_pollers = set()              # task_ids with a live background poller
 _stem_pollers_lock = threading.Lock()
 
 
+# @uxid routes/suno::_stems_dir
 def _stems_dir() -> Path:
     from services.paths import CANVAS_PAGES_DIR
     return CANVAS_PAGES_DIR / '_data' / 'stems'
 
 
+# @uxid routes/suno::_stem_name_for
 def _stem_name_for(src_name: str, task_id: str) -> str:
     name_stem = Path(src_name).stem if src_name else task_id[:12]
     return ''.join(ch for ch in name_stem if ch.isalnum() or ch in '-_')[:60] or task_id[:12]
 
 
+# @uxid routes/suno::_stem_disk_urls
 def _stem_disk_urls(name_stem: str) -> dict:
     """URLs for stems already persisted to disk ({} if the vocal is missing)."""
     found = {}
@@ -1799,10 +1836,12 @@ def _stem_disk_urls(name_stem: str) -> dict:
     return found if found.get('vocal') else {}
 
 
+# @uxid routes/suno::_stem_pending_path
 def _stem_pending_path(name_stem: str) -> Path:
     return _stems_dir() / f'{name_stem}.pending.json'
 
 
+# @uxid routes/suno::_stem_read_pending
 def _stem_read_pending(name_stem: str) -> dict:
     """Fresh pending marker for this track, or {} (stale/missing/unreadable)."""
     p = _stem_pending_path(name_stem)
@@ -1815,6 +1854,7 @@ def _stem_read_pending(name_stem: str) -> dict:
     return {}
 
 
+# @uxid routes/suno::_stem_write_pending
 def _stem_write_pending(name_stem: str, task_id: str, sep_type: str):
     try:
         Anchored(_CANVAS_ROOT, _stem_pending_path(name_stem)).write_text(json.dumps(
@@ -1823,6 +1863,7 @@ def _stem_write_pending(name_stem: str, task_id: str, sep_type: str):
         logger.warning(f'stem pending marker write failed ({name_stem}): {exc}')
 
 
+# @uxid routes/suno::_stem_clear_pending
 def _stem_clear_pending(name_stem: str):
     try:
         Anchored(_CANVAS_ROOT, _stem_pending_path(name_stem)).unlink(missing_ok=True)  # no-follow
@@ -1830,6 +1871,7 @@ def _stem_clear_pending(name_stem: str):
         pass
 
 
+# @uxid routes/suno::_stem_name_from_marker
 def _stem_name_from_marker(task_id: str) -> str:
     """Reverse-lookup a track name from pending markers (webhook has only the task id)."""
     try:
@@ -1844,6 +1886,7 @@ def _stem_name_from_marker(task_id: str) -> str:
     return ''
 
 
+# @uxid routes/suno::_find_stem_urls
 def _find_stem_urls(obj, found: dict):
     """Walk a Suno payload for vocal/instrumental URLs (key-name variants:
     vocal_url / vocalUrl / instrumental_url / ...)."""
@@ -1862,6 +1905,7 @@ def _find_stem_urls(obj, found: dict):
             _find_stem_urls(item, found)
 
 
+# @uxid routes/suno::_persist_stem_urls
 def _persist_stem_urls(urls: dict, name_stem: str) -> dict:
     """Download remote stem URLs into the stems dir. Returns local URLs saved."""
     stems_dir = _stems_dir()
@@ -1887,6 +1931,7 @@ def _persist_stem_urls(urls: dict, name_stem: str) -> dict:
     return saved
 
 
+# @uxid routes/suno::_fetch_stems_once
 def _fetch_stems_once(task_id: str, name_stem: str) -> dict:
     """One record-info poll + persist attempt. No Flask objects — safe in threads.
     Returns {'status': 'complete'|'pending'|'failed', 'urls': {...}, 'error': str}."""
@@ -1918,6 +1963,7 @@ def _fetch_stems_once(task_id: str, name_stem: str) -> dict:
     return {'status': 'complete', 'urls': saved}
 
 
+# @uxid routes/suno::_spawn_stem_poller
 def _spawn_stem_poller(task_id: str, name_stem: str):
     """Server-side completion: poll Suno until the paid stems land on disk, so a
     browser timeout / expired session can never lose a billed separation."""
@@ -1951,6 +1997,7 @@ def _spawn_stem_poller(task_id: str, name_stem: str):
     threading.Thread(target=_run, name=f'stem-poller-{task_id[:8]}', daemon=True).start()
 
 
+# @uxid routes/suno::_action_stem_separate
 def _action_stem_separate(_q, body: dict):
     """Separate vocals from music (or full stem split).
     POST /api/v1/vocal-removal/generate.
@@ -2039,6 +2086,7 @@ def _action_stem_separate(_q, body: dict):
     )
 
 
+# @uxid routes/suno::_action_stem_result
 def _action_stem_result(_q, body: dict):
     """Fetch vocal-separation results and persist the stems locally.
     GET /api/v1/vocal-removal/record-info?taskId=...
@@ -2086,6 +2134,7 @@ def _action_stem_result(_q, body: dict):
                     'response': res.get('error') or 'Stems not ready yet — poll again in a few seconds.'})
 
 
+# @uxid routes/suno::_action_style_boost
 def _action_style_boost(_q, body: dict):
     """Boost/enhance a style description. POST /api/v1/style/generate.
 
@@ -2125,6 +2174,7 @@ def _action_style_boost(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_music_video
 def _action_music_video(_q, body: dict):
     """Generate a music video for a track. POST /api/v1/mp4/generate."""
     src = _resolve_song(_q, body)
@@ -2151,6 +2201,7 @@ def _action_music_video(_q, body: dict):
     )
 
 
+# @uxid routes/suno::_action_song_details
 def _action_song_details(_q, body: dict):
     """Get full Suno metadata for a generation task.
     GET /api/v1/generate/record-info?taskId=..."""
@@ -2179,6 +2230,7 @@ def _action_song_details(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_submit_process_job
 def _submit_process_job(endpoint: str, request_body: dict, kind: str,
                         op: str = None, est_seconds: int = 30,
                         response_msg: str = None, on_task_id=None,
@@ -2261,14 +2313,17 @@ _PROCESS_RESULTS = {
 _PROCESS_PENDING_FLAGS = ('', 'PENDING', 'TEXT_SUCCESS', 'FIRST_SUCCESS')
 
 
+# @uxid routes/suno::_process_dir
 def _process_dir(kind: str) -> Path:
     return GENERATED_MUSIC_DIR / _PROCESS_RESULTS[kind]['subdir']
 
 
+# @uxid routes/suno::_process_tid
 def _process_tid(task_id: str) -> str:
     return ''.join(ch for ch in (task_id or '') if ch.isalnum())[:16] or 'task'
 
 
+# @uxid routes/suno::_existing_process_file
 def _existing_process_file(kind: str, task_id: str):
     """A result already saved for this task (the callback and the poller can both land it)."""
     spec = _PROCESS_RESULTS[kind]
@@ -2281,6 +2336,7 @@ def _existing_process_file(kind: str, task_id: str):
     return None
 
 
+# @uxid routes/suno::_download_capped
 def _download_capped(url: str, save_path: Path, require_https: bool = False) -> bool:
     """Download url to save_path with the same SSRF check and size cap as song downloads."""
     if not url or not _is_safe_download_url(url):
@@ -2311,6 +2367,7 @@ def _download_capped(url: str, save_path: Path, require_https: bool = False) -> 
         return False
 
 
+# @uxid routes/suno::_save_process_result
 def _save_process_result(kind: str, task_id: str, payload, src_filename: str = '',
                          require_https: bool = False):
     """Persist a finished process result. Returns the public URL (media) or the
@@ -2342,6 +2399,7 @@ def _save_process_result(kind: str, task_id: str, payload, src_filename: str = '
     return f'/generated_music/{spec["subdir"]}/{existing.name}'
 
 
+# @uxid routes/suno::_finish_process_job
 def _finish_process_job(job: dict, kind: str, task_id: str, result) -> None:
     job['status'] = 'complete'
     if kind == 'lyrics':
@@ -2353,6 +2411,7 @@ def _finish_process_job(job: dict, kind: str, task_id: str, result) -> None:
               lyrics=len(result) if isinstance(result, list) else None)
 
 
+# @uxid routes/suno::_process_complete_response
 def _process_complete_response(job_id: str, job: dict) -> dict:
     kind = job.get('kind')
     noun = _PROCESS_RESULTS[kind]['noun']
@@ -2368,6 +2427,7 @@ def _process_complete_response(job_id: str, job: dict) -> dict:
     return out
 
 
+# @uxid routes/suno::_process_status
 def _process_status(job_id: str, job: dict):
     """Poll a WAV / video / lyrics task and save its result when it is ready."""
     kind = job.get('kind')
@@ -2423,6 +2483,7 @@ def _process_status(job_id: str, job: dict):
         return jsonify(still)
 
 
+# @uxid routes/suno::_process_callback
 def _process_callback(data: dict, require_https: bool) -> bool:
     """Handle a webhook for a WAV / video / lyrics task. True when it was one."""
     d = data.get('data') if isinstance(data.get('data'), dict) else {}
@@ -2470,6 +2531,7 @@ def _process_callback(data: dict, require_https: bool) -> bool:
 # ---------------------------------------------------------------------------
 
 
+# @uxid routes/suno::_action_generate_persona
 def _action_generate_persona(_q, body: dict):
     """Create a STYLE persona from a generated track's vocal segment.
     POST /api/v1/generate/generate-persona — SYNC (no callBackUrl); the response
@@ -2534,6 +2596,7 @@ def _action_generate_persona(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_voice_validate
 def _action_voice_validate(_q, body: dict):
     """Voice cloning step 1: validate a source recording + get the phrase to sing.
     POST /api/v1/voice/validate — async (returns taskId + a validation phrase).
@@ -2583,6 +2646,7 @@ def _action_voice_validate(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_voice_validate_info
 def _action_voice_validate_info(_q, body: dict):
     """Voice cloning step 2: fetch the validation phrase + status.
     GET /api/v1/voice/validate-info?taskId=... — returns the parsed Suno JSON."""
@@ -2611,6 +2675,7 @@ def _action_voice_validate_info(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_voice_generate
 def _action_voice_generate(_q, body: dict):
     """Voice cloning step 5: mint the cloned voiceId from a verified recording.
     POST /api/v1/voice/generate — async (returns taskId → voiceId). Returns the
@@ -2662,6 +2727,7 @@ def _action_voice_generate(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_voice_info
 def _action_voice_info(_q, body: dict):
     """Voice cloning step 6: fetch the minted voiceId + status.
     GET /api/v1/voice/record-info?taskId=... — returns the parsed Suno JSON."""
@@ -2690,6 +2756,7 @@ def _action_voice_info(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_voice_check
 def _action_voice_check(_q, body: dict):
     """Check whether a cloned voice is available for use.
     POST /api/v1/voice/check-voice — this endpoint is inconsistent: the body uses
@@ -2721,6 +2788,7 @@ def _action_voice_check(_q, body: dict):
         return jsonify({'action': 'error', 'response': f"Couldn't reach Suno API: {exc}"})
 
 
+# @uxid routes/suno::_action_file_upload
 def _action_file_upload(_q, body: dict):
     """Host a remote file on the Suno File Upload API (DIFFERENT host) so other
     endpoints can fetch it. POST {SUNO_FILE_UPLOAD_BASE}/api/file-url-upload —
@@ -2766,6 +2834,7 @@ def _action_file_upload(_q, body: dict):
 
 
 @suno_bp.route('/api/suno/callback', methods=['POST'])
+# @uxid routes/suno::suno_callback
 def suno_callback():
     """Webhook from sunoapi.org — downloads song and queues frontend notification."""
     try:
@@ -2995,6 +3064,7 @@ def suno_callback():
 
 
 @suno_bp.route('/api/suno/completed', methods=['GET', 'POST'])
+# @uxid routes/suno::suno_completed
 def suno_completed():
     """
     GET  — Returns completed songs waiting for notification.
@@ -3016,6 +3086,7 @@ def suno_completed():
 
 
 @suno_bp.route('/api/suno/failed', methods=['GET', 'POST'])
+# @uxid routes/suno::suno_failed
 def suno_failed():
     """
     GET  — Returns failed Suno jobs waiting for notification.
@@ -3037,6 +3108,7 @@ def suno_failed():
 
 
 @suno_bp.route('/api/suno/song/<filename>', methods=['DELETE'])
+# @uxid routes/suno::delete_song
 def delete_song(filename):
     """Delete a generated song file. Renames to .deleted (never truly removes)."""
     import re

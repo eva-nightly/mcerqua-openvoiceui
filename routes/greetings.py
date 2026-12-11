@@ -20,6 +20,7 @@ greetings_bp = Blueprint('greetings', __name__)
 GREETINGS_PATH = Path(__file__).parent.parent / 'greetings.json'
 
 
+# @uxid routes/greetings::_load
 def _load() -> dict:
     try:
         with open(GREETINGS_PATH) as f:
@@ -29,6 +30,7 @@ def _load() -> dict:
         return {'greetings': {'generic': {'classic_annoyed': ['What do you want?']}, 'mike': {}, 'contextual': []}}
 
 
+# @uxid routes/greetings::_save
 def _save(data: dict) -> None:
     """Persist greetings (atomic write)."""
     tmp = GREETINGS_PATH.with_suffix('.tmp')
@@ -37,11 +39,13 @@ def _save(data: dict) -> None:
 
 
 @greetings_bp.route('/api/greetings', methods=['GET'])
+# @uxid routes/greetings::get_greetings
 def get_greetings():
     return jsonify(_load())
 
 
 @greetings_bp.route('/api/greetings/random', methods=['GET'])
+# @uxid routes/greetings::random_greeting
 def random_greeting():
     """Return a random greeting. Pass ?user=mike for Mike-specific categories."""
     user = request.args.get('user', '').lower().strip()
@@ -80,6 +84,7 @@ def random_greeting():
 
 
 @greetings_bp.route('/api/greetings/add', methods=['POST'])
+# @uxid routes/greetings::add_greeting
 def add_greeting():
     """Agent can queue a contextual greeting for the next session start."""
     body = request.get_json(silent=True) or {}

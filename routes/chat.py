@@ -20,6 +20,7 @@ chat_bp = Blueprint('chat', __name__)
 
 
 @chat_bp.route('/api/chat', methods=['POST'])
+# @uxid routes/chat::chat_complete
 def chat_complete():
     data = request.get_json(silent=True) or {}
     message = (data.get('message') or '').strip()

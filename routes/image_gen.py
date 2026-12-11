@@ -58,6 +58,7 @@ _IMAGE_MAGIC = (
 )
 
 
+# @uxid routes/image_gen::_sniff_image_mime
 def _sniff_image_mime(content):
     """Return the real mime from magic bytes, or None if these are not image bytes."""
     if not content or len(content) < 12:
@@ -74,6 +75,7 @@ def _sniff_image_mime(content):
     return None
 
 
+# @uxid routes/image_gen::_assert_image_bytes
 def _assert_image_bytes(content, provider, model_id, declared_ct):
     """Raise with the provider's actual message if `content` is not an image.
 
@@ -155,6 +157,7 @@ HF_ASPECT_RATIOS = {
 AI_DESIGNS_MANIFEST = UPLOADS_DIR / 'ai-designs-manifest.json'
 
 
+# @uxid routes/image_gen::_load_manifest
 def _load_manifest():
     try:
         mf = Anchored(UPLOADS_DIR, AI_DESIGNS_MANIFEST)   # no-follow
@@ -168,6 +171,7 @@ def _load_manifest():
 _manifest_lock = threading.Lock()
 
 
+# @uxid routes/image_gen::_save_manifest
 def _save_manifest(entries):
     """Atomic write (tmp + replace) so a concurrent reader never sees a
     truncated file. Callers doing read-modify-write hold _manifest_lock."""
@@ -176,6 +180,7 @@ def _save_manifest(entries):
     Anchored(UPLOADS_DIR, AI_DESIGNS_MANIFEST).atomic_write_text(json.dumps(entries, indent=2))
 
 
+# @uxid routes/image_gen::_save_generated_image
 def _save_generated_image(mime_type: str, b64_data: str) -> str:
     """Save a base64-encoded generated image to UPLOADS_DIR. Returns the /uploads/... URL."""
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
@@ -187,6 +192,7 @@ def _save_generated_image(mime_type: str, b64_data: str) -> str:
     return f'/uploads/{filename}'
 
 
+# @uxid routes/image_gen::_generate_gemini
 def _generate_gemini(model, prompt, images):
     """generateContent-based models (Gemini, nano-banana, etc.)"""
     parts = []
@@ -231,6 +237,7 @@ def _generate_gemini(model, prompt, images):
     return images_out, text_out
 
 
+# @uxid routes/image_gen::_enhance_prompt
 def _enhance_prompt(idea: str, quality: str = 'standard', style: str = '') -> str:
     """Use Gemini Flash text to turn a rough idea into a detailed merch image prompt."""
     quality_context = {
@@ -244,6 +251,7 @@ def _enhance_prompt(idea: str, quality: str = 'standard', style: str = '') -> st
         "Art style: vintage screen-print graphic tee art, bold ink outlines, flat cel-shading with 4-5 solid colors. "
     )
 
+    # @uxid routes/image_gen::_enhance_prompt.system
     system = (
         "You are an art director specializing in apparel graphics for trade and contractor merch. "
         "Turn rough ideas into image generation prompts that produce great t-shirt and hoodie designs.\n\n"
@@ -290,6 +298,7 @@ def _enhance_prompt(idea: str, quality: str = 'standard', style: str = '') -> st
     return text.strip()
 
 
+# @uxid routes/image_gen::_generate_huggingface
 def _generate_huggingface(model_id, prompt, quality='standard', aspect='1:1'):
     """HuggingFace Inference API — FLUX, Stable Diffusion, etc."""
     if not HF_TOKEN:
@@ -350,6 +359,7 @@ def _generate_huggingface(model_id, prompt, quality='standard', aspect='1:1'):
     return images_out, ''
 
 
+# @uxid routes/image_gen::_generate_imagen
 def _generate_imagen(model, prompt, aspect='1:1'):
     """predict-based models (Imagen 4, etc.) — text-to-image only"""
     payload = {
@@ -379,6 +389,7 @@ def _generate_imagen(model, prompt, aspect='1:1'):
 
 
 @image_gen_bp.route('/api/image-gen', methods=['POST'])
+# @uxid routes/image_gen::generate_image
 def generate_image():
     # Agents do not build images; a person in the UI still can. The refusal comes BEFORE any
     # provider call, so an agent request spends nothing. See services/agent_image_gate.py.
@@ -440,6 +451,7 @@ def generate_image():
 
 
 @image_gen_bp.route('/api/image-gen/enhance', methods=['POST'])
+# @uxid routes/image_gen::enhance_prompt_route
 def enhance_prompt_route():
     """Enhance a rough idea into a detailed sprayfoam merch image prompt using Gemini."""
     refused = agent_image_refusal('/api/image-gen/enhance')   # only feeds image generation
@@ -473,12 +485,14 @@ def enhance_prompt_route():
 
 
 @image_gen_bp.route('/api/image-gen/saved', methods=['GET'])
+# @uxid routes/image_gen::get_saved_designs
 def get_saved_designs():
     """Return all saved AI designs — persisted on server, works across devices."""
     return jsonify(_load_manifest())
 
 
 @image_gen_bp.route('/api/image-gen/saved', methods=['POST'])
+# @uxid routes/image_gen::save_design
 def save_design():
     """Prepend a design entry to the server-side manifest."""
     data = request.get_json(silent=True) or {}
@@ -500,6 +514,7 @@ def save_design():
 
 
 @image_gen_bp.route('/api/image-gen/saved', methods=['DELETE'])
+# @uxid routes/image_gen::delete_saved_design
 def delete_saved_design():
     """Remove a design entry from the manifest by URL."""
     data = request.get_json(silent=True) or {}

@@ -56,6 +56,7 @@ SERVER_START_TIME = time.time()
 _whisper_model = None
 
 
+# @uxid server::get_whisper_model
 def get_whisper_model():
     """LEGACY in-process Whisper. Only used if the shared STT service is absent.
 
@@ -85,6 +86,7 @@ def get_whisper_model():
 PARAKEET_STT_URL = os.getenv("PARAKEET_STT_URL", "http://jambot-parakeet:8770")
 
 
+# @uxid server::_parakeet_transcribe
 def _parakeet_transcribe(audio_bytes, filename="audio.webm", timeout=180):
     """POST to the shared STT service. Returns transcript str, or None if the
     service is unreachable so the caller can fall back rather than fail."""
@@ -139,6 +141,7 @@ from services.paths import DEFAULT_PAGES_DIR
 
 _VERSION_RE = re.compile(r'<!--\s*openvoiceui-version:\s*(\S+)\s*-->')
 
+# @uxid server::_extract_page_version
 def _extract_page_version(path, max_lines=5):
     """Read version stamp from the first few lines of an HTML file (no-follow open:
     the runtime copy lives in agent-writable canvas-pages)."""
@@ -369,10 +372,12 @@ VOICE_SESSION_FILE = Path(_VSF_PATH)
 _consecutive_empty_responses = 0
 
 
+# @uxid server::_save_session_counter
 def _save_session_counter(counter: int) -> None:
     VOICE_SESSION_FILE.write_text(str(counter))
 
 
+# @uxid server::get_voice_session_key
 def get_voice_session_key() -> str:
     """Return the current voice session key, e.g. 'voice-main-6'."""
     prefix = os.getenv("VOICE_SESSION_PREFIX", "voice-main")
@@ -384,6 +389,7 @@ def get_voice_session_key() -> str:
     return f"{prefix}-{counter}"
 
 
+# @uxid server::bump_voice_session
 def bump_voice_session() -> str:
     """Increment the session counter and return the new session key."""
     global _consecutive_empty_responses
@@ -412,6 +418,7 @@ from services.db_pool import SQLitePool
 db_pool = SQLitePool(DB_PATH, pool_size=5)
 
 
+# @uxid server::init_db
 def init_db() -> None:
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA journal_mode=WAL")
@@ -461,10 +468,12 @@ def init_db() -> None:
     conn.close()
 
 
+# @uxid server::get_current_month
 def get_current_month() -> str:
     return datetime.now().strftime("%Y-%m")
 
 
+# @uxid server::get_user_usage
 def get_user_usage(user_id: str) -> int:
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -477,6 +486,7 @@ def get_user_usage(user_id: str) -> int:
     return 0
 
 
+# @uxid server::increment_usage
 def increment_usage(user_id: str) -> None:
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -530,6 +540,7 @@ _ensure_private_events()
 # ---------------------------------------------------------------------------
 
 @app.route("/")
+# @uxid server::serve_index
 def serve_index():
     """Serve index.html with injected runtime config.
 
@@ -592,6 +603,7 @@ _VERSION_INFO["version"] = _PACKAGE_VERSION
 
 
 @app.route("/api/config", methods=["GET"])
+# @uxid server::get_public_config
 def get_public_config():
     """Public client config — only values safe to expose pre-auth.
     admin.html bootstraps Clerk from this (it is served statically and does not
@@ -601,6 +613,7 @@ def get_public_config():
 
 
 @app.route("/api/version", methods=["GET"])
+# @uxid server::get_version
 def get_version():
     """Return build version and check GitHub for latest release."""
     data = {**_VERSION_INFO, "uptime_seconds": round(time.time() - SERVER_START_TIME)}
@@ -653,6 +666,7 @@ _github_cache = {"data": None, "expires": 0}
 _GITHUB_REPO = os.environ.get("GITHUB_REPO", "MCERQUA/OpenVoiceUI").strip()
 
 
+# @uxid server::_get_latest_release_info
 def _get_latest_release_info():
     """Fetch the latest GitHub release and its commit SHA.
 
@@ -700,6 +714,7 @@ def _get_latest_release_info():
     return _github_cache.get("data")
 
 
+# @uxid server::_self_update
 def _self_update():
     """Intelligent update: analyse → detect agent → review → apply → verify.
 
@@ -722,6 +737,7 @@ def _self_update():
 
 
 @app.route("/api/version/preview", methods=["GET"])
+# @uxid server::preview_update
 def preview_update():
     """Return a preview of what an update would change, without applying it.
 
@@ -740,6 +756,7 @@ def preview_update():
 
 
 @app.route("/api/version/update", methods=["POST"])
+# @uxid server::trigger_update
 def trigger_update():
     """Update the app to the latest version.
 
@@ -814,6 +831,7 @@ from services.health import (
 
 
 @app.route("/health/live", methods=["GET"])
+# @uxid server::health_live
 def health_live():
     """Liveness probe — always 200 while the process is running."""
     result = _health_checker.liveness()
@@ -821,6 +839,7 @@ def health_live():
 
 
 @app.route("/health/ready", methods=["GET"])
+# @uxid server::health_ready
 def health_ready():
     """Readiness probe — 200 when healthy or degraded (gateway down), 503 on core failure."""
     result = _health_checker.readiness()
@@ -829,6 +848,7 @@ def health_ready():
 
 
 @app.route("/api/memory-status", methods=["GET"])
+# @uxid server::memory_status
 def memory_status():
     """Process memory usage — for watchdog monitoring."""
     import resource
@@ -842,6 +862,7 @@ def memory_status():
 # ---------------------------------------------------------------------------
 
 @app.route("/api/session", methods=["GET"])
+# @uxid server::session_info
 def session_info():
     """Return the current voice session key and consecutive-empty-response count."""
     return jsonify({
@@ -851,6 +872,7 @@ def session_info():
 
 
 @app.route("/api/session/reset", methods=["POST"])
+# @uxid server::session_reset
 def session_reset():
     """Reset the voice session context.
 
@@ -895,6 +917,7 @@ def session_reset():
 # ---------------------------------------------------------------------------
 
 @app.route("/api/diagnostics", methods=["GET"])
+# @uxid server::diagnostics
 def diagnostics():
     """Diagnostic dashboard — uptime, active config, recent timing metrics."""
     import resource
@@ -964,6 +987,7 @@ def diagnostics():
 # ---------------------------------------------------------------------------
 
 @app.route("/api/hume/token", methods=["GET"])
+# @uxid server::get_hume_token
 def get_hume_token():
     """Return a short-lived Hume access token for EVI WebSocket connections.
 
@@ -1008,6 +1032,7 @@ def get_hume_token():
 # ---------------------------------------------------------------------------
 
 @app.route("/api/xai/config", methods=["GET"])
+# @uxid server::get_xai_config
 def get_xai_config():
     """Check whether xAI Realtime is configured server-side.
 
@@ -1024,6 +1049,7 @@ def get_xai_config():
 # ---------------------------------------------------------------------------
 
 @app.route("/api/stt/groq", methods=["POST"])
+# @uxid server::groq_stt
 def groq_stt():
     """Transcribe audio using Groq Whisper Large v3 Turbo (cloud, fast)."""
     from services.tts import get_groq_client as _get_groq_client
@@ -1129,6 +1155,7 @@ def groq_stt():
 
 
 @app.route("/api/stt/deepgram/token", methods=["GET"])
+# @uxid server::deepgram_stt_token
 def deepgram_stt_token():
     """Return the Deepgram API key for browser-side WebSocket streaming.
 
@@ -1169,6 +1196,7 @@ def deepgram_stt_token():
 
 
 @app.route("/api/stt/deepgram", methods=["POST"])
+# @uxid server::deepgram_stt
 def deepgram_stt():
     """Transcribe audio using Deepgram Nova-2 API (reliable, low-cost)."""
     import re as _re
@@ -1266,6 +1294,7 @@ def deepgram_stt():
 
 
 @app.route("/api/stt/local", methods=["POST"])
+# @uxid server::local_stt
 def local_stt():
     """Transcribe audio using local Faster-Whisper with Silero VAD.
 
@@ -1327,6 +1356,7 @@ def local_stt():
 
 
 @app.route("/api/stt/external", methods=["POST"])
+# @uxid server::external_stt
 def external_stt():
     """Transcribe audio using an external STT service (bring your own).
 
@@ -1364,6 +1394,7 @@ def external_stt():
 # ---------------------------------------------------------------------------
 
 @app.route("/api/search/brave", methods=["GET"])
+# @uxid server::brave_search
 def brave_search():
     """Web search via Brave Search API. Requires BRAVE_API_KEY in .env."""
     query = request.args.get("q", "").strip()
@@ -1398,6 +1429,7 @@ def brave_search():
 
 
 @app.route("/api/search", methods=["GET", "POST"])
+# @uxid server::web_search
 def web_search():
     """Web search via DuckDuckGo routed through residential SOCKS5 proxy."""
     import urllib.parse
@@ -1471,6 +1503,7 @@ def web_search():
 # ---------------------------------------------------------------------------
 
 @app.route("/api/usage/<user_id>", methods=["GET"])
+# @uxid server::check_usage
 def check_usage(user_id):
     """Return the current month's usage for a user."""
     # Clerk-authenticated users may only query their own usage.
@@ -1498,6 +1531,7 @@ def check_usage(user_id):
 
 
 @app.route("/api/usage/<user_id>/increment", methods=["POST"])
+# @uxid server::track_usage
 def track_usage(user_id):
     """Increment usage count for a user (called after each agent response)."""
     authenticated_user = g.get('clerk_user_id')
@@ -1558,6 +1592,7 @@ _COMMAND_KEYWORDS = {
 
 
 @app.route("/api/command", methods=["GET", "POST"])
+# @uxid server::run_command
 def run_command():
     """Run a whitelisted server command. Accepts a command key or natural language."""
     if request.method == "POST":
@@ -1606,6 +1641,7 @@ def run_command():
 
 
 @app.route("/api/commands", methods=["GET"])
+# @uxid server::list_commands
 def list_commands():
     """List all whitelisted commands."""
     return jsonify({
@@ -1618,6 +1654,7 @@ def list_commands():
 # ---------------------------------------------------------------------------
 
 @app.route("/api/upload", methods=["POST"])
+# @uxid server::upload_file
 def upload_file():
     """Upload a file for the voice agent (images, text, code, etc.)."""
     if "file" not in request.files:
@@ -1671,6 +1708,7 @@ def upload_file():
 # Z.AI direct fallback — voice path (glm-5-flash)
 # ---------------------------------------------------------------------------
 
+# @uxid server::get_zai_direct_response
 def get_zai_direct_response(message: str, session_id: str = None) -> str:
     """Call Z.AI glm-5-flash directly for voice fallback (no tools, no gateway)."""
     import urllib.request as _urlreq
@@ -1709,6 +1747,7 @@ def get_zai_direct_response(message: str, session_id: str = None) -> str:
 from services.tts import generate_tts_b64 as _generate_tts_b64
 
 
+# @uxid server::_push_tts_args
 def _push_tts_args() -> dict:
     """The ACTIVE PROFILE's engine + voice for audio the server speaks on its own (pushes, WS proxy).
 
@@ -1731,6 +1770,7 @@ def _push_tts_args() -> dict:
     return {"voice": "M1"}
 
 
+# @uxid server::_tts_bytes
 def _tts_bytes(text: str) -> bytes:
     """Generate TTS audio bytes for the WebSocket proxy."""
     b64 = _generate_tts_b64(text, **_push_tts_args())
@@ -1774,6 +1814,7 @@ _PUSH_VISIBLE_TTL_S = 60.0
 _push_receipt_lock = threading.Lock()  # serialize JSONL appends (WS-10)
 
 
+# @uxid server::_register_push_client
 def _register_push_client(ws, user_id=None):
     """Register a browser socket and return its outbound queue.
 
@@ -1789,6 +1830,7 @@ def _register_push_client(ws, user_id=None):
     return q
 
 
+# @uxid server::_unregister_push_client
 def _unregister_push_client(ws):
     with _push_clients_lock:
         q = _push_clients.pop(ws, None)
@@ -1803,11 +1845,13 @@ def _unregister_push_client(ws):
             pass
 
 
+# @uxid server::_push_queue_for
 def _push_queue_for(ws):
     with _push_clients_lock:
         return _push_clients.get(ws)
 
 
+# @uxid server::_note_push_client_session
 def _note_push_client_session(ws, session_key):
     """Record the sessionKey a browser is working under so proactive pushes
     can be scoped to the right tab (WS-9)."""
@@ -1818,6 +1862,7 @@ def _note_push_client_session(ws, session_key):
             _push_client_session[ws] = session_key
 
 
+# @uxid server::_set_push_client_visible
 def _set_push_client_visible(ws, visible):
     """Record the browser's visibility report (document.visibilityState).
 
@@ -1830,6 +1875,7 @@ def _set_push_client_visible(ws, visible):
                 _push_client_visible.pop(ws, None)
 
 
+# @uxid server::_push_user_is_operator
 def _push_user_is_operator(user_id):
     """True for a user whose open tab must NOT count as the owner having seen a push.
 
@@ -1857,6 +1903,7 @@ def _push_user_is_operator(user_id):
     return is_platform_admin(user_id)
 
 
+# @uxid server::_push_client_seen
 def _push_client_seen(user_id, visible_at, now):
     """Would the owner have seen a push that reached this socket?"""
     if visible_at is None or now - visible_at > _PUSH_VISIBLE_TTL_S:
@@ -1864,6 +1911,7 @@ def _push_client_seen(user_id, visible_at, now):
     return not _push_user_is_operator(user_id)
 
 
+# @uxid server::_handle_push_client_frame
 def _handle_push_client_frame(ws, msg):
     """Take one frame a browser sent on a push-registered socket. True if used."""
     try:
@@ -1879,6 +1927,7 @@ def _handle_push_client_frame(ws, msg):
 _PUSH_KEEPALIVE_S = 25.0
 
 
+# @uxid server::_serve_push_socket
 def _serve_push_socket(ws, keepalive_s=None, user_id=None):
     """Serve one browser's /ws/push socket until it closes.
 
@@ -1932,6 +1981,7 @@ def _serve_push_socket(ws, keepalive_s=None, user_id=None):
             pass
 
 
+# @uxid server::push_proactive_message
 def push_proactive_message(text: str, session_key: str = None, run_id: str = None):
     """Broadcast an agent-initiated message to connected browsers.
 
@@ -2018,6 +2068,7 @@ def push_proactive_message(text: str, session_key: str = None, run_id: str = Non
 _PUSH_RECEIPT_PATH = Path("/app/runtime/transcripts/.proactive-push.jsonl")
 
 
+# @uxid server::_write_push_receipt
 def _write_push_receipt(text, session_key, delivered, clients, run_id=None, visible=None):
     """Durable, host-visible receipt of every proactive push (bind-mounted
     transcripts dir) — drives the JamFlow board signal and survives restarts.
@@ -2054,6 +2105,7 @@ except Exception as _e:
     logger.error(f"Failed to register proactive push handler: {_e}")
 
 
+# @uxid server::_warm_gateway_connection
 def _warm_gateway_connection():
     """Open the persistent gateway WS at boot (it is otherwise lazy — first
     chat.send opens it). Without this, subagent completions that land after a
@@ -2098,6 +2150,7 @@ threading.Thread(target=_warm_gateway_connection,
 
 
 @sock.route("/ws/push")
+# @uxid server::push_websocket
 def push_websocket(ws):
     """Proactive-push channel: background-job results reach the open app.
 
@@ -2115,6 +2168,7 @@ def push_websocket(ws):
 
 
 @sock.route("/ws/clawdbot")
+# @uxid server::clawdbot_websocket
 def clawdbot_websocket(ws):
     """WebSocket proxy between the frontend and the OpenClaw Gateway.
 
@@ -2325,6 +2379,7 @@ def clawdbot_websocket(ws):
 # so the user never has to enter it.
 
 @sock.route("/openclaw-ui")
+# @uxid server::openclaw_ui_websocket
 def openclaw_ui_websocket(ws):
     """WebSocket proxy for OpenClaw Control UI behind Clerk ADMIN auth."""
     from services.auth import verify_clerk_token, get_token_from_request, is_admin_user
@@ -2455,6 +2510,7 @@ def openclaw_ui_websocket(ws):
 # ---------------------------------------------------------------------------
 
 @sock.route("/ws/xai-realtime")
+# @uxid server::xai_realtime_websocket
 def xai_realtime_websocket(ws):
     """WebSocket proxy between browser and xAI Grok Realtime API."""
     from services.auth import verify_clerk_token, get_token_from_request
@@ -2549,6 +2605,7 @@ def xai_realtime_websocket(ws):
 # browser. Tenant is fixed by this OVU instance's env, so a browser can only
 # ever watch ITS OWN tenant's session.
 @sock.route("/ws/browse-stream")
+# @uxid server::browse_stream_websocket
 def browse_stream_websocket(ws):
     from services.auth import verify_clerk_token, get_token_from_request
     # Clerk gate unless auth disabled (single-user self-host), matching the app.
@@ -2634,6 +2691,7 @@ def browse_stream_websocket(ws):
 # tenant a missing helper refuses the terminal (services/terminal_sandbox.py).
 
 @sock.route("/ws/terminal")
+# @uxid server::terminal_websocket
 def terminal_websocket(ws):
     import pty, select, struct, fcntl, termios, signal, threading
     from services.auth import verify_clerk_token, get_token_from_request
@@ -2772,11 +2830,13 @@ def terminal_websocket(ws):
 _GAME_CATALOG_PATH = os.getenv("GAME_CATALOG_PATH", "/app/runtime/game-catalog.json")
 _GAME_SERVER_URL = os.getenv("GAME_SERVER_URL", "http://172.19.0.1:6360")
 
+# @uxid server::_open_trusted_catalog
 def _open_trusted_catalog(path):
     """The mounted catalog file (a host bind mount, not agent-writable)."""
     return open(path)
 
 
+# @uxid server::_load_game_catalog
 def _load_game_catalog():
     """Load catalog from mounted file. Returns list or None on failure."""
     # Check primary path, then uploads fallback (uploads/ is always mounted)
@@ -2793,6 +2853,7 @@ def _load_game_catalog():
     return None
 
 @app.route("/api/games", methods=["GET"])
+# @uxid server::games_api
 def games_api():
     catalog = _load_game_catalog()
     if catalog is not None:
@@ -2817,6 +2878,7 @@ def games_api():
         return jsonify({"error": f"Game server unreachable: {e}"}), 502
 
 @app.route("/api/games/stats", methods=["GET"])
+# @uxid server::games_stats_api
 def games_stats_api():
     catalog = _load_game_catalog()
     if catalog is not None:
@@ -2842,6 +2904,7 @@ def games_stats_api():
         return jsonify({"error": f"Game server unreachable: {e}"}), 502
 
 @app.route("/api/games/systems", methods=["GET"])
+# @uxid server::games_systems_api
 def games_systems_api():
     catalog = _load_game_catalog()
     if catalog is not None:
@@ -2874,6 +2937,7 @@ if __name__ == "__main__":
 
     # Clean SIGTERM shutdown so systemd stop/restart works correctly.
     # Restart=on-failure only triggers on non-zero exit — os._exit(0) prevents that.
+    # @uxid server::_handle_sigterm
     def _handle_sigterm(signum, frame):
         logger.info("SIGTERM received — shutting down.")
         os._exit(0)

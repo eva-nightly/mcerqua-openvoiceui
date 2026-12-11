@@ -79,6 +79,7 @@ SCREENCAST_QUALITY = int(os.getenv("BROWSE_SCREENCAST_QUALITY", "60"))
 # So the major version is filled in from the LIVE browser at startup (see
 # BrowserPool.startup) and this is only the template + fallback. An explicit
 # BROWSE_USER_AGENT env override still wins and is left untouched.
+# @uxid deploy/browse-service/server::_UA_TEMPLATE
 _UA_TEMPLATE = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"
